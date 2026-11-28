@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:s1apo:contract:release:v1:manifest",
+  "title": "S.1apo release manifest, v1",
+  "description": "manifest.json at the root of a release bundle: what the release holds and where it came from. It says nothing about where or how to install it. Frozen: see README.md in this directory for the rules of change.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "version",
+    "created",
+    "source",
+    "artifacts"
+  ],
+  "properties": {
+    "schema": {
+      "description": "Names this contract, so a reader can refuse a manifest it was not written for.",
+      "const": "s1apo.release/v1"
+    },
+    "name": {
+      "description": "The component released: lowercase, digits and hyphens, starting with a letter.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,62}$",
+      "$ref": "#/$defs/oneLine"
+    },
+    "version": {
+      "description": "Semantic Versioning 2.0.0, without build metadata: a version names one release, so two bundles that differ only after a + would be ambiguous.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?$",
+      "$ref": "#/$defs/oneLine"
+    },
+    "created": {
+      "description": "When the bundle was made, RFC 3339 in UTC with a Z, seconds and at most six fractional digits. The pattern checks form only; the instant must also exist.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$",
+      "$ref": "#/$defs/oneLine"
+    },
+    "source": {
+      "description": "The commit the artifacts were built from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repo",
+        "commit",
+        "dirty"
+      ],
+      "properties": {
+        "repo": {
+          "description": "The repository, as an https URL with no credentials, query or fragment.",
+          "type": "string",
+          "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)+$",
+          "$ref": "#/$defs/oneLine"
+        },
+        "commit": {
+          "description": "The full 40-character commit hash, lowercase.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$",
+          "$ref": "#/$defs/oneLine"
+        },
+        "dirty": {
+          "description": "True when the working tree had uncommitted changes. Allowed so that a development bundle can be described honestly; a gate may refuse it.",
+          "type": "boolean"
+        }
+      }
+    },
+    "build_record": {
+      "description": "The S2 build record this release was cleared under, when there is one.",
+      "type": "string",
+      "pattern": "^BLD-[A-Z0-9]+-[A-Za-z0-9.]+$",
+      "$ref": "#/$defs/oneLine"
+    },
+    "requires": {
+      "description": "What the release needs from the system around it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contracts": {
+          "description": "Contracts the release speaks, as family/vN, e.g. telemetry/v1.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,62}/v[1-9][0-9]{0,3}$",
+            "$ref": "#/$defs/oneLine"
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "description": "Every file in the bundle except manifest.json and its signature. A file not listed here, or listed and missing, makes the bundle invalid.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/artifact"
+      }
+    }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "path",
+        "size",
+        "sha256"
+      ],
+      "properties": {
+        "name": {
+          "description": "What the artifact is called once installed.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+          "$ref": "#/$defs/oneLine"
+        },
+        "kind": {
+          "description": "binary: an executable for one os/arch. image: an OCI image archive. model: weights or a model package. config: a configuration file.",
+          "enum": [
+            "binary",
+            "image",
+            "model",
+            "config"
+          ]
+        },
+        "path": {
+          "description": "Where the file sits in the bundle: one name under files/. No subdirectories, so no path can climb out of the bundle.",
+          "type": "string",
+          "pattern": "^files/[A-Za-z0-9][A-Za-z0-9._-]{0,254}$",
+          "$ref": "#/$defs/oneLine"
+        },
+        "os": {
+          "description": "Required for binary and image, absent for model and config.",
+          "enum": [
+            "linux",
+            "darwin"
+          ]
+        },
+        "arch": {
+          "description": "Required for binary and image, absent for model and config.",
+          "enum": [
+            "amd64",
+            "arm64",
+            "arm"
+          ]
+        },
+        "size": {
+          "description": "Size in bytes.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "description": "SHA-256 of the file, lowercase hex.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "$ref": "#/$defs/oneLine"
+        },
+        "sbom": {
+          "description": "The artifact's SBOM: an SPDX 2.3 JSON file under sbom/. It is not listed as an artifact of its own; sbom_sha256 covers it.",
+          "type": "string",
+          "pattern": "^sbom/[A-Za-z0-9][A-Za-z0-9._-]{0,254}\\.spdx\\.json$",
+          "$ref": "#/$defs/oneLine"
+        },
+        "sbom_sha256": {
+          "description": "SHA-256 of the SBOM file, lowercase hex. Present exactly when sbom is.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "$ref": "#/$defs/oneLine"
+        }
+      },
+      "dependentRequired": {
+        "sbom": [
+          "sbom_sha256"
+        ],
+        "sbom_sha256": [
+          "sbom"
+        ]
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "binary",
+              "image"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "os",
+          "arch"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "os"
+              ]
+            },
+            {
+              "required": [
+                "arch"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "oneLine": {
+      "description": "No line feed anywhere. Some regex engines let $ match before a final newline; this rule makes every engine agree.",
+      "not": {
+        "pattern": "\n"
+      }
+    }
+  }
+}

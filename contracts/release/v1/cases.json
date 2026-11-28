@@ -1,0 +1,2170 @@
+{
+ "description": "Release manifest v1 conformance cases. Every reader and writer of the manifest must agree with each verdict. A case marked \"schema\": \"form-only\" is one the JSON Schema cannot decide (a date that does not exist, a uniqueness rule across artifacts); code must still reject it.",
+ "manifests": [
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "a gateway binary for a Pi, with its SBOM, contract and build record"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "minimal: no build record, no requires, no SBOM"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "1.4.0-rc.1",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "a prerelease version"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00.123456Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "fractional seconds, six digits"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": true
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "a dirty tree is described honestly; a gate decides whether to accept it"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://git.rci.local:8443/samanvaya/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "a self-hosted repository with a port"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-FC-2026.11.4",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "a build record in the dated form"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": []
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "an empty contract list"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-amd64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "the same binary for two architectures"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "detector.onnx",
+      "kind": "model",
+      "path": "files/detector.onnx",
+      "size": 0,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "a model beside the binary, with no os or arch; a zero-byte file is allowed"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "timeseries-sink",
+      "kind": "image",
+      "path": "files/timeseries-sink.oci.tar",
+      "os": "linux",
+      "arch": "amd64",
+      "size": 1,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "an OCI image archive"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "gateway.env",
+      "kind": "config",
+      "path": "files/gateway.env",
+      "size": 10,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": true,
+   "why": "a config file"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v2",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "another contract version"
+  },
+  {
+   "manifest": {
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "schema missing"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ],
+    "install": {
+     "method": "systemd"
+    }
+   },
+   "valid": false,
+   "why": "an unknown top-level field"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "MAVLink-Gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "name in upper case"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "1gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "name starting with a digit"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "v0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "version with a v"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0+37deca4",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "version with build metadata"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.01.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "version with a leading zero"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "version with two parts"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T15:30:00+05:30",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "created with an offset instead of Z"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "created without seconds"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00.1234567Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "created with seven fractional digits"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": 1795946400,
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "created as epoch seconds"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-02-30T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "created on 30 February",
+   "schema": "form-only"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "http://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a plain-http repository"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://token@github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "credentials in the repository URL"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "git@github.com:veerendra-saraswathi/S1.a.git",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "an ssh repository"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca4",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a short commit hash"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37DECA445BE21EE35D0C5DA665FBC39D5293DBA3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a commit hash in upper case"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": "false"
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "dirty as a string"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3"
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "dirty missing"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a build record without the BLD prefix"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a contract without a version"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v0"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a contract at v0"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1",
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a contract listed twice"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": []
+   },
+   "valid": false,
+   "why": "no artifacts"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "firmware",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "an unknown kind"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "mavlink-gateway",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a path outside files/"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/../../etc/passwd",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a path that climbs out"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/linux/mavlink-gateway",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a path into a subdirectory"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/.mavlink-gateway",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a hidden file"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a binary without arch"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "windows",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a binary for Windows"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "detector.onnx",
+      "kind": "model",
+      "path": "files/detector.onnx",
+      "os": "linux",
+      "size": 1,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a model with an os"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": -1,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "a negative size"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": "5242880",
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "size as a string"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 1.5,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "size with a fraction"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "sha256 in upper case"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "sha256 too short"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "an SBOM path without its hash"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "an SBOM hash without its path"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway.cdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "an SBOM that is not SPDX JSON"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "mode": "0755"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "an unknown artifact field"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "amd64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "two artifacts at one path",
+   "schema": "form-only"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64-2",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/other.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "two binaries with one name for one os/arch: which one installs?",
+   "schema": "form-only"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     },
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-amd64",
+      "os": "linux",
+      "arch": "amd64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "two artifacts sharing one SBOM file",
+   "schema": "form-only"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway\n",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "name with a trailing newline"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3\n",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "commit with a trailing newline"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64\n",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "path with a trailing newline"
+  },
+  {
+   "manifest": {
+    "schema": "s1apo.release/v1",
+    "name": "mavlink-gateway",
+    "version": "0.1.0",
+    "created": "2026-11-29T10:00:00Z",
+    "source": {
+     "repo": "https://github.com/veerendra-saraswathi/S1.a",
+     "commit": "37deca445be21ee35d0c5da665fbc39d5293dba3",
+     "dirty": false
+    },
+    "build_record": "BLD-GW-e4eee545ac21",
+    "requires": {
+     "contracts": [
+      "telemetry/v1\n"
+     ]
+    },
+    "artifacts": [
+     {
+      "name": "mavlink-gateway",
+      "kind": "binary",
+      "path": "files/mavlink-gateway-linux-arm64",
+      "os": "linux",
+      "arch": "arm64",
+      "size": 5242880,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "sbom": "sbom/mavlink-gateway-linux-arm64.spdx.json",
+      "sbom_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+     }
+    ]
+   },
+   "valid": false,
+   "why": "contract with a trailing newline"
+  }
+ ]
+}

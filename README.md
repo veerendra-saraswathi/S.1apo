@@ -80,4 +80,14 @@ style as telemetry contract v1.
 
 ## Status
 
-Nothing is built yet. Work starts with D0.
+**D0 is done.** The release manifest v1 contract is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 conformance cases. `s1apo bundle` packages S1.a's gateway for linux/arm64 and amd64. It reads each binary's os, arch and commit from the binary itself and writes an SPDX SBOM. `cosign` signs the manifest offline, and `s1apo verify` checks the bundle with the Go standard library alone.
+
+```
+make test             # Go tests + schema cases
+make dev-keys         # unencrypted development key (never for a real release)
+make gateway-bundle   # build, bundle, sign and verify S1.a's gateway
+```
+
+For a real release, run `make keys` (cosign asks for a password), then `make gateway-bundle KEY=keys/release`.
+
+D1 is next: the Zot registry and an agent acting as a node.
