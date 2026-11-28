@@ -1,0 +1,19 @@
+# build output
+bin/
+dist/
+*.test
+*.out
+
+# signing keys and secrets never go in git
+keys/
+secrets/
+*.key
+
+# python
+__pycache__/
+.venv/
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
