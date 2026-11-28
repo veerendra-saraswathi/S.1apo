@@ -1,23 +1,30 @@
+# Paths that start with / are this repository's own top-level folders. Without
+# the slash a pattern matches a folder of that name anywhere, and "pki/" once
+# hid the source package internal/pki.
+
 # build output
-bin/
-dist/
+/bin/
+/dist/
 *.test
 *.out
 
-# signing keys and secrets never go in git
-keys/
-secrets/
+# signing keys, certificates and secrets never go in git
+/keys/
+/pki/
+/secrets/
 *.key
+
+# built into the node image by make node-image
+/deploy/node/s1apo-agent
+/deploy/node/s1apo-hub
+/deploy/node/release.pub
 
 # python
 __pycache__/
 .venv/
+.pytest_cache/
 
 # editors and OS
 .idea/
 .vscode/
 .DS_Store
-deploy/node/s1apo-agent
-deploy/node/release.pub
-deploy/node/s1apo-hub
-pki/
