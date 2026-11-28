@@ -46,6 +46,8 @@ func run() error {
 	certKey := flag.String("cert-key", "", "its key")
 	ca := flag.String("ca", "", "CA for the hub's and the registry's certificates")
 	facts := flag.String("facts-url", "", "the gateway's vehicle status, e.g. http://127.0.0.1:14560/vehicles")
+	health := flag.String("health-url", "", "the release's health check: after each switch it must answer 200 at the end of the probation, or the node rolls back")
+	probation := flag.Duration("probation", 20*time.Second, "how long a new release must stay up and healthy before it counts")
 	flag.Parse()
 	if *node == "" || *key == "" || (*ref == "" && *desired == "" && *hubURL == "") {
 		flag.Usage()
@@ -57,7 +59,8 @@ func run() error {
 	}
 	client := &oci.Client{PlainHTTP: *plain}
 	cfg := agent.Config{NodeID: *node, DesiredFile: *desired, Key: pem, StateDir: *state,
-		Args: flag.Args(), Interval: *interval, Client: client, FactsURL: *facts}
+		Args: flag.Args(), Interval: *interval, Client: client, FactsURL: *facts,
+		HealthURL: *health, HealthyAfter: *probation}
 	if *ca != "" {
 		regTLS, err := pki.ClientTLS("", "", *ca)
 		if err != nil {

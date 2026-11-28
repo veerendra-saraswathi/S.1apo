@@ -80,7 +80,7 @@ style as telemetry contract v1.
 
 ## Status
 
-**D0 to D3 are done.**
+**D0 to D4 are done.** The delivery layer's first milestone set is complete; D5 joins it to S2.
 
 - **D0, the bundle:** release manifest v1 is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 cases. `s1apo bundle` reads os, arch and commit from each binary and writes an SPDX SBOM. `cosign` signs offline, and `s1apo verify` checks the bundle with the Go standard library alone.
 - **D1, registry and agent:** a bundle travels as one OCI artifact through Zot. `s1apo push` and `pull` speak the registry API directly. A version is published once. The agent pulls into staging and verifies before installing. It swaps the `current` symlink, supervises the process, and runs its installed release from disk when the registry is down.
@@ -92,6 +92,10 @@ style as telemetry contract v1.
   - **Where the facts come from:** S1.a's gateway on each node (`-status-addr`, `GET /vehicles`). That's the freshest source and needs no link to S2.
   - **Two layers:** the agent also refuses to stop its gateway while it reports an armed vehicle, whatever the hub decided.
   - **Fail closed:** if OPA is unreachable, nothing can be set and nothing is released.
+- **D4, health, rollback and the air gap:**
+  - **Probation:** after every switch the new release is on probation (`-probation`, 15 s in the demo). It must stay up and, at the end, answer its health check (`-health-url`; for the gateway, its own `/vehicles`).
+  - **Rollback:** if it exits or stays unhealthy, the node goes back to the release before it, re-verified from disk. It refuses the bad digest for good, persisted, so a restarted node doesn't retry it, and the hub shows the node as `rolled_back`, with the reason. With nothing to go back to, the bad release is stopped. Each node keeps its current and previous releases and prunes the rest.
+  - **Air gap:** `s1apo export` writes chosen releases to one tar, verified first. `s1apo import` unpacks it at another site, taking only regular files at bundle paths, checks every signature again, pushes, and checks that each release lands with the digest it had at the source.
 - **Identity and audit:** every connection is TLS 1.3 with certificates from one CA, and the certificate says what the caller is (`server`, `node` or `operator`). A node can report only for itself; only an operator can change desired state; the registry serves TLS. Every change goes to a hash-chained audit log, which the hub re-verifies before it appends and whenever it is read.
 
 ```
@@ -102,6 +106,8 @@ make d2-demo          # registry + hub + 2 nodes: assign, upgrade one, refuse a 
                       # refuse impersonation, survive the hub going down, spot a stale node
 make d3-demo          # + OPA and simulated drones: an upgrade held while they fly, released
                       # when they land; armed can't be overridden; silent-while-armed can
+make d4-demo          # + a crashing and a deaf build: both roll back by themselves; releases
+                      # cross to site B's registry by file, same digests; a tampered copy fails
 make test-policy      # the rollout policy: 22 opa tests, strict check, format
 make nodes | audit    # the fleet, and its audit log
 make set NODE=node-1 VERSION=0.2.0
@@ -119,6 +125,12 @@ The whole stack (registry, OPA, hub, two nodes) runs in about 105 MiB of memory,
 - **The audit chain shows tampering but cannot stop a full rewrite.** Its head hash should be recorded somewhere the hub's host cannot write (D5).
 - **The hub checks a release against the node's facts only on check-in** (every 5 s in the demo). A drone that arms in between is caught by the node's own interlock.
 - **The maintenance window is in UTC.** The site's contracts are declared in `deploy/site.json`, not read from S2.
-- **No automatic rollback yet (D4).**
+- **Without `-health-url`, probation only proves the process didn't exit.** A slow starter can look healthy, so set one, and a probation of tens of seconds.
+- **An import that finds a digest mismatch has already pushed the bundle.** It is signed and verified, but the import reports failure, and the operator should not use it.
+- **The transfer file itself is not signed.** Every bundle in it is, and nothing else in it is accepted.
 
-D4 is next: a health check after each install, automatic rollback to the last good release, and export and import across an air gap.
+D5 is next, joining S2:
+- Node, Release and Deployment objects in the ontology
+- desired-state changes through S2's Approvals queue
+- the hub's audit head recorded in S2's audit
+- the Workshop showing what runs where

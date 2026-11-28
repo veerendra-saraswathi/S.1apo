@@ -68,8 +68,11 @@ type Config struct {
 	Log         *log.Logger
 	// StopGrace is how long a stopped process gets between SIGTERM and SIGKILL.
 	StopGrace time.Duration
-	// HealthyAfter is how long a process must stay up to count as healthy.
+	// HealthyAfter is the probation after a switch: the new release must stay
+	// up this long and, if HealthURL is set, answer it with 200 at the end, or
+	// the node rolls back to the release before it.
 	HealthyAfter time.Duration
+	HealthURL    string
 	OS, Arch     string // default: this binary's
 }
 
@@ -88,6 +91,10 @@ type Status struct {
 	LastError string   `json:"last_error,omitempty"`
 	Refused   []string `json:"refused,omitempty"` // digests refused, most recent last
 	Facts     *Facts   `json:"facts"`
+	// Releases the node tried, found unhealthy and rolled back from.
+	RolledBack []Rollback `json:"rolled_back,omitempty"`
+	// Previous is what ran before Current, kept installed for a rollback.
+	Previous *Release `json:"previous,omitempty"`
 }
 
 type Release struct {
@@ -153,6 +160,8 @@ func New(cfg Config) (*Agent, error) {
 	}
 	a := &Agent{cfg: cfg, ref: cfg.Ref, refused: map[string]bool{}}
 	a.status = Status{Node: cfg.NodeID, OS: cfg.OS, Arch: cfg.Arch}
+	a.loadRefused()
+	a.loadRollbacks()
 	if cfg.Ref.Host != "" {
 		a.status.Desired = cfg.Ref.String()
 	}
@@ -263,13 +272,8 @@ func (a *Agent) Reconcile(ctx context.Context) {
 	rel, dir, err := a.fetch(ctx, ref, digest)
 	if err != nil {
 		a.logf("refused %s (%s): %v", ref, short(digest), err)
-		a.mu.Lock()
-		a.refused[digest] = true
-		a.mu.Unlock()
-		a.update(func(s *Status) {
-			s.LastCheck, s.LastError = now, "refused "+short(digest)+": "+err.Error()
-			s.Refused = append(s.Refused, digest)
-		})
+		a.refuse(digest)
+		a.update(func(s *Status) { s.LastCheck, s.LastError = now, "refused "+short(digest)+": "+err.Error() })
 		return
 	}
 	if err := a.switchTo(rel, dir); err != nil {
@@ -277,7 +281,17 @@ func (a *Agent) Reconcile(ctx context.Context) {
 		a.update(func(s *Status) { s.LastCheck, s.LastError = now, err.Error() })
 		return
 	}
-	a.update(func(s *Status) { s.LastCheck, s.LastError = now, "" })
+	a.update(func(s *Status) { s.LastCheck, s.LastError, s.Previous = now, "", cur })
+	a.savePrevious(cur)
+	if a.cfg.Hub != nil {
+		a.checkIn(ctx) // say it is installing before the probation
+	}
+	if err := a.probation(ctx, rel); err != nil {
+		a.rollback(rel, cur, err)
+	} else {
+		a.logf("%s %s passed probation", rel.Name, rel.Version)
+		a.prune(rel, cur)
+	}
 	if a.cfg.Hub != nil {
 		a.checkIn(ctx) // report the change now, not a pass later
 	}
@@ -408,7 +422,8 @@ func (a *Agent) startInstalled() error {
 		return fmt.Errorf("installed %s no longer verifies: %w", rel.Version, err)
 	}
 	a.logf("starting installed %s %s (%s) before contacting the registry", rel.Name, rel.Version, short(rel.Digest))
-	a.update(func(s *Status) { s.Current = &rel })
+	prev := a.loadPrevious()
+	a.update(func(s *Status) { s.Current, s.Previous = &rel, prev })
 	return a.start(&rel)
 }
 
@@ -433,7 +448,7 @@ func (a *Agent) start(rel *Release) error {
 		a.mu.Lock()
 		same := a.proc == cmd
 		a.mu.Unlock()
-		if same {
+		if same && a.probe(context.Background()) == nil {
 			a.update(func(s *Status) { s.Process.Healthy = true })
 		}
 	})

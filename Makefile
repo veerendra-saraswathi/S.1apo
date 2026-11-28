@@ -17,6 +17,7 @@
 #   make audit           the hub's audit log, chain verified
 #   make d2-demo         the whole D2 story
 #   make d3-demo         D3: an upgrade held while a drone flies, released when it lands
+#   make d4-demo         D4: bad releases roll back by themselves; releases cross an air gap
 #   make down            stop everything (registry, hub and node state are kept)
 #
 # Variables: S1A_DIR (default ../S1.a), VERSION (0.1.0), KEY (keys/dev-cosign),
@@ -44,10 +45,10 @@ REGISTRY   = localhost:5050
 NODE_ARCH ?= $(shell docker version -f '{{.Server.Arch}}' 2>/dev/null || go env GOARCH)
 
 .PHONY: help test test-go test-schema build dev-keys keys gateway-bins gateway-bundle sign verify clean \
-        dev-pki node-image up push nodes set audit down d2-demo d3-demo test-policy
+        dev-pki node-image up push nodes set audit down d2-demo d3-demo d4-demo test-policy bad-bundle
 
 help:  ## list the targets
-	@grep -hE '^[a-z][a-z-]*:.*##' $(MAKEFILE_LIST) | sed -e 's/:[^#]*## /|/' | awk -F'|' '{printf "  %-16s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) | sed -e 's/:[^#]*## /|/' | awk -F'|' '{printf "  %-16s %s\n", $$1, $$2}'
 
 test: test-go test-schema  ## all tests
 
@@ -93,6 +94,19 @@ gateway-bundle: build gateway-bins  ## bundle the gateway, sign it with $(KEY), 
 		-contract telemetry/v1 $(if $(BUILD_RECORD),-build-record $(BUILD_RECORD)) \
 		-binary $(GW_BIN)/mavlink-gateway-linux-arm64 -binary $(GW_BIN)/mavlink-gateway-linux-amd64 \
 		-out $(BUNDLE)
+	$(MAKE) --no-print-directory sign verify
+
+bad-bundle: build  ## a deliberately bad mavlink-gateway VERSION, MODE=crash or deaf, for the rollback demo
+	@test -n "$(MODE)" || { echo "set MODE=crash or MODE=deaf"; exit 1; }
+	@test ! -e $(BUNDLE) || { echo "$(BUNDLE) exists"; exit 1; }
+	mkdir -p bin/bad
+	for arch in arm64 amd64; do \
+		GOOS=linux GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags "-X main.mode=$(MODE)" \
+			-o bin/bad/mavlink-gateway-linux-$$arch ./tools/badgw/mavlink-gateway || exit 1; \
+	done
+	$(S1APO) bundle -name mavlink-gateway -version $(VERSION) -repo https://github.com/veerendra-saraswathi/S.1apo \
+		-contract telemetry/v1 -allow-dirty \
+		-binary bin/bad/mavlink-gateway-linux-arm64 -binary bin/bad/mavlink-gateway-linux-amd64 -out $(BUNDLE)
 	$(MAKE) --no-print-directory sign verify
 
 sign:  ## sign $(BUNDLE)/manifest.json with $(KEY).key, offline (the release key prompts for its password)
@@ -142,6 +156,9 @@ d2-demo:  ## two nodes, one upgrade, two refusals, the hub down, the audit trail
 
 d3-demo:  ## an upgrade held while drones fly and released when they land; overrides; policy down
 	tools/d3-demo.sh
+
+d4-demo:  ## bad releases roll back by themselves; releases cross an air gap to site B
+	tools/d4-demo.sh
 
 clean:  ## remove bin/ and dist/ (never keys/)
 	rm -rf bin dist

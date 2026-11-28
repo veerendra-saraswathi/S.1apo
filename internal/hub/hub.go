@@ -84,6 +84,13 @@ type Reported struct {
 	LastError string          `json:"last_error"`
 	Refused   []string        `json:"refused"`
 	Facts     json.RawMessage `json:"facts"`
+	// RolledBack lists releases the node tried, found unhealthy and left.
+	RolledBack []struct {
+		Digest  string `json:"digest"`
+		Version string `json:"version"`
+		To      string `json:"to"`
+		Reason  string `json:"reason"`
+	} `json:"rolled_back"`
 }
 
 // Node is one node's record.
@@ -104,7 +111,7 @@ type Node struct {
 // NodeView is a node as an operator sees it, with its state worked out.
 type NodeView struct {
 	Node
-	State string `json:"state"` // unassigned, held, denied, updating, in_sync, unhealthy, refused, stale
+	State string `json:"state"` // unassigned, held, denied, updating, in_sync, unhealthy, rolled_back, refused, stale
 	Note  string `json:"note,omitempty"`
 }
 
@@ -249,7 +256,12 @@ func (h *Hub) checkin(w http.ResponseWriter, r *http.Request, id pki.Identity) {
 		h.log(actor, "node.release_changed", id.Name, map[string]string{
 			"from": versionOf(prev), "to": rep.Current.Version, "digest": rep.Current.Digest})
 	}
-	if len(rep.Refused) > len(prev.Refused) {
+	if len(rep.RolledBack) > len(prev.RolledBack) {
+		rb := rep.RolledBack[len(rep.RolledBack)-1]
+		h.log(actor, "node.rolled_back", id.Name, map[string]string{
+			"from": rb.Version, "to": rb.To, "digest": rb.Digest, "reason": rb.Reason})
+	}
+	if len(rep.Refused) > len(prev.Refused) && (len(rep.RolledBack) == len(prev.RolledBack)) {
 		h.log(actor, "node.refused", id.Name, map[string]any{"digest": rep.Refused[len(rep.Refused)-1], "error": rep.LastError})
 	}
 	n.Reported, n.LastSeen = raw, h.now()
@@ -534,6 +546,8 @@ func (h *Hub) Nodes() []NodeView {
 		switch {
 		case n.Desired == nil:
 			v.State = "unassigned"
+		case rolledBack(rep, n.Desired.Digest) != "":
+			v.State, v.Note = "rolled_back", rolledBack(rep, n.Desired.Digest)
 		case contains(rep.Refused, n.Desired.Digest):
 			v.State, v.Note = "refused", rep.LastError
 		case digestOf(rep) == n.Desired.Digest && rep.Process.Healthy:
@@ -558,6 +572,20 @@ func (h *Hub) Nodes() []NodeView {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
+}
+
+// rolledBack says why the node left digest, or "" if it did not.
+func rolledBack(r Reported, digest string) string {
+	for _, rb := range r.RolledBack {
+		if rb.Digest == digest {
+			to := rb.To
+			if to == "" {
+				to = "nothing"
+			}
+			return fmt.Sprintf("%s failed and the node went back to %s: %s", rb.Version, to, rb.Reason)
+		}
+	}
+	return ""
 }
 
 func reasons(rs []Reason) string {

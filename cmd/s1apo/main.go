@@ -47,6 +47,10 @@ func main() {
 		err = runPKI(os.Args[2:])
 	case "hub":
 		err = runHub(os.Args[2:])
+	case "export":
+		err = runExport(os.Args[2:])
+	case "import":
+		err = runImport(os.Args[2:])
 	default:
 		usage()
 	}
@@ -57,7 +61,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: s1apo bundle | verify | push | pull | pki init|issue | hub nodes|set|audit")
+	fmt.Fprintln(os.Stderr, "usage: s1apo bundle | verify | push | pull | export | import | pki init|issue | hub nodes|set|audit")
 	os.Exit(2)
 }
 

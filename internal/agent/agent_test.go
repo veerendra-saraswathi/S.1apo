@@ -4,10 +4,13 @@ import (
 	"context"
 	"io"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -189,20 +192,88 @@ func TestNoBinaryForThisNode(t *testing.T) {
 	}
 }
 
-func TestCrashingReleaseIsRestarted(t *testing.T) {
+// slowStart is a probation long enough for a new binary's first start: on
+// macOS the first exec of a freshly built binary can wait on a system check,
+// and a process that has not reached main yet is not dead yet.
+const slowStart = 3 * time.Second
+
+// A release that exits during probation is left for the one before it, and
+// is not tried again, even by a restarted node.
+func TestCrashingReleaseRollsBack(t *testing.T) {
+	r := newRig(t)
+	r.release("0.1.0", r.key, runtime.GOOS, runtime.GOARCH)
+	bad := r.release("crash", r.key, runtime.GOOS, runtime.GOARCH)
+	a := r.agent()
+	a.cfg.HealthyAfter = slowStart
+	r.want("0.1.0")
+	a.Reconcile(ctx)
+	r.running("0.1.0")
+	r.want("crash")
+	a.Reconcile(ctx) // returns after the probation and the rollback
+	s := a.Status()
+	if s.Current.Version != "0.1.0" || !s.Process.Running || len(s.RolledBack) != 1 ||
+		s.RolledBack[0].To != "0.1.0" || !strings.Contains(s.RolledBack[0].Reason, "exited during probation") {
+		t.Fatalf("after a crashing release: %+v", s)
+	}
+	r.running("0.1.0")
+	if entries, _ := os.ReadDir(filepath.Join(r.state, "releases")); len(entries) != 2 { // 0.1.0 and its note
+		t.Fatalf("the bad release was kept: %v", entries)
+	}
+	a.stop()
+
+	// A restarted node knows the bad digest and does not try it again.
+	b := r.agent()
+	b.Reconcile(ctx)
+	if s := b.Status(); !contains(s.Refused, bad) || len(s.RolledBack) != 1 || s.Current != nil && s.Current.Digest == bad {
+		t.Fatalf("restarted node retried a bad release: %+v", s)
+	}
+}
+
+// A first install that fails has nothing to roll back to: it is stopped.
+func TestFailedFirstInstallStops(t *testing.T) {
 	r := newRig(t)
 	r.release("crash", r.key, runtime.GOOS, runtime.GOARCH)
 	a := r.agent()
+	a.cfg.HealthyAfter = slowStart
 	r.want("crash")
 	a.Reconcile(ctx)
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		if s := a.Status(); s.Process.Restarts >= 1 && !s.Process.Healthy {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
+	if s := a.Status(); s.Process.Running || !strings.Contains(s.LastError, "nothing to roll back to") {
+		t.Fatalf("%+v", s)
 	}
-	t.Fatalf("a crashing release was not restarted: %+v", a.Status().Process)
+}
+
+// A release that stays up but never answers its health check rolls back.
+func TestUnhealthyReleaseRollsBack(t *testing.T) {
+	r := newRig(t)
+	r.release("0.1.0", r.key, runtime.GOOS, runtime.GOARCH)
+	r.release("0.2.0", r.key, runtime.GOOS, runtime.GOARCH)
+	var unhealthy atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if unhealthy.Load() {
+			http.Error(w, "no", 503)
+		}
+	}))
+	defer srv.Close()
+	a := r.agent()
+	a.cfg.HealthURL = srv.URL
+	r.want("0.1.0")
+	a.Reconcile(ctx)
+	r.running("0.1.0")
+	unhealthy.Store(true)
+	r.want("0.2.0")
+	a.Reconcile(ctx)
+	if s := a.Status(); s.Current.Version != "0.1.0" || len(s.RolledBack) != 1 || !strings.Contains(s.RolledBack[0].Reason, "unhealthy") {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func contains(xs []string, x string) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
 }
 
 func TestBadDesiredFileKeepsLastRef(t *testing.T) {
