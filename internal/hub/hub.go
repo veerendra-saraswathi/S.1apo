@@ -14,8 +14,14 @@
 // digest as well as the tag, and refuses a tag that resolves to anything
 // else. A node can report only for itself: its id is its certificate's name.
 //
+// Desired state is what an operator wants; it reaches the node only when the
+// rollout policy (policy.go, policies/s1apo/rollout.rego) has nothing to deny
+// or hold. Until then the node is handed what it was last released, and the
+// fleet view says why: held, with the policy's reasons.
+//
 // Every change goes to the hash-chained audit log: desired.set,
-// desired.refused, node.enrolled, node.release_changed, node.refused.
+// desired.refused, rollout.held, rollout.released, node.enrolled,
+// node.release_changed, node.refused.
 package hub
 
 import (
@@ -30,6 +36,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,10 +57,13 @@ type Assignment struct {
 // Desired is an assignment and how it was decided.
 type Desired struct {
 	Assignment
-	Commit string `json:"commit"`
-	Dirty  bool   `json:"dirty"`
-	SetBy  string `json:"set_by"`
-	SetAt  string `json:"set_at"`
+	Commit      string    `json:"commit"`
+	Dirty       bool      `json:"dirty"`
+	BuildRecord string    `json:"build_record,omitempty"`
+	Contracts   []string  `json:"contracts,omitempty"`
+	Override    *Override `json:"override,omitempty"`
+	SetBy       string    `json:"set_by"`
+	SetAt       string    `json:"set_at"`
 }
 
 // Reported is the part of an agent's status the hub reads. The full status
@@ -71,23 +81,30 @@ type Reported struct {
 		Running bool `json:"running"`
 		Healthy bool `json:"healthy"`
 	} `json:"process"`
-	LastError string   `json:"last_error"`
-	Refused   []string `json:"refused"`
+	LastError string          `json:"last_error"`
+	Refused   []string        `json:"refused"`
+	Facts     json.RawMessage `json:"facts"`
 }
 
 // Node is one node's record.
 type Node struct {
-	ID       string          `json:"id"`
-	Desired  *Desired        `json:"desired,omitempty"`
-	Reported json.RawMessage `json:"reported,omitempty"`
-	LastSeen string          `json:"last_seen,omitempty"`
-	Enrolled string          `json:"enrolled"`
+	ID      string   `json:"id"`
+	Desired *Desired `json:"desired,omitempty"`
+	// Released is what the node was last handed; it differs from Desired
+	// while the policy holds the change back, and Hold or Deny says why.
+	Released  *Desired        `json:"released,omitempty"`
+	Hold      []Reason        `json:"hold,omitempty"`
+	Deny      []Reason        `json:"deny,omitempty"`
+	HeldSince string          `json:"held_since,omitempty"`
+	Reported  json.RawMessage `json:"reported,omitempty"`
+	LastSeen  string          `json:"last_seen,omitempty"`
+	Enrolled  string          `json:"enrolled"`
 }
 
 // NodeView is a node as an operator sees it, with its state worked out.
 type NodeView struct {
 	Node
-	State string `json:"state"` // unassigned, updating, in_sync, unhealthy, refused, stale
+	State string `json:"state"` // unassigned, held, denied, updating, in_sync, unhealthy, refused, stale
 	Note  string `json:"note,omitempty"`
 }
 
@@ -100,8 +117,12 @@ type Config struct {
 	Client                     *oci.Client
 	Key                        []byte // release public key, PEM
 	StaleAfter                 time.Duration
-	Log                        *log.Logger
-	Now                        func() time.Time
+	// Policy gates every change; nil lets every change through (tests and
+	// development only: s1apo-hub requires one unless told otherwise).
+	Policy Policy
+	Site   Site
+	Log    *log.Logger
+	Now    func() time.Time
 }
 
 // Hub is the service.
@@ -214,7 +235,6 @@ func (h *Hub) checkin(w http.ResponseWriter, r *http.Request, id pki.Identity) {
 	}
 	actor := id.String()
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	n, ok := h.nodes[id.Name]
 	if !ok {
 		n = &Node{ID: id.Name, Enrolled: h.now()}
@@ -233,16 +253,99 @@ func (h *Hub) checkin(w http.ResponseWriter, r *http.Request, id pki.Identity) {
 		h.log(actor, "node.refused", id.Name, map[string]any{"digest": rep.Refused[len(rep.Refused)-1], "error": rep.LastError})
 	}
 	n.Reported, n.LastSeen = raw, h.now()
+	desired := n.Desired
+	needsDecision := desired != nil && digestOf(rep) != desired.Digest &&
+		(n.Released == nil || n.Released.Digest != desired.Digest)
+	h.mu.Unlock()
+
+	// The policy is asked without the lock held: it is a network call.
+	var dec Decision
+	var decErr error
+	if needsDecision {
+		dec, decErr = h.decide(r.Context(), id.Name, desired, rep)
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if n.Desired == desired && desired != nil {
+		switch {
+		case digestOf(rep) == desired.Digest:
+			n.Released, n.Hold, n.Deny, n.HeldSince = desired, nil, nil, ""
+		case needsDecision && decErr != nil:
+			h.holdLocked(n, Decision{Hold: []Reason{{Code: "policy_unavailable", Msg: decErr.Error()}}})
+		case needsDecision && !dec.Clear():
+			h.holdLocked(n, dec)
+		case needsDecision:
+			n.Released, n.Hold, n.Deny, n.HeldSince = desired, nil, nil, ""
+			h.log("hub", "rollout.released", id.Name, map[string]string{"version": desired.Version, "digest": desired.Digest})
+		}
+	}
 	if err := h.save(); err != nil {
 		httpError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	var out *Assignment
-	if n.Desired != nil {
-		a := n.Desired.Assignment
+	if n.Released != nil {
+		a := n.Released.Assignment
 		out = &a
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"assignment": out})
+}
+
+// holdLocked records a hold or deny, auditing it when the reasons change.
+func (h *Hub) holdLocked(n *Node, d Decision) {
+	if !sameCodes(n.Hold, d.Hold) || !sameCodes(n.Deny, d.Deny) {
+		h.log("hub", "rollout.held", n.ID, map[string]any{"version": n.Desired.Version, "hold": d.Hold, "deny": d.Deny})
+	}
+	if n.HeldSince == "" {
+		n.HeldSince = h.now()
+	}
+	n.Hold, n.Deny = d.Hold, d.Deny
+}
+
+func sameCodes(a, b []Reason) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := map[string]int{}
+	for _, r := range a {
+		seen[r.Code+"\x00"+r.Msg]++
+	}
+	for _, r := range b {
+		seen[r.Code+"\x00"+r.Msg]--
+	}
+	for _, v := range seen {
+		if v != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// decide asks the policy about d for this node, given what it reports.
+func (h *Hub) decide(ctx context.Context, node string, d *Desired, rep Reported) (Decision, error) {
+	if h.cfg.Policy == nil {
+		return Decision{}, nil
+	}
+	var current any
+	if rep.Current != nil {
+		current = map[string]string{"name": rep.Current.Name, "version": rep.Current.Version, "digest": rep.Current.Digest}
+	}
+	facts := rep.Facts
+	if len(facts) == 0 {
+		facts = json.RawMessage("null")
+	}
+	contracts := d.Contracts
+	if contracts == nil {
+		contracts = []string{}
+	}
+	return h.cfg.Policy.Decide(ctx, PolicyInput{
+		Node: map[string]string{"id": node, "os": rep.OS, "arch": rep.Arch},
+		Release: map[string]any{"name": d.Name, "version": d.Version, "digest": d.Digest, "commit": d.Commit,
+			"dirty": d.Dirty, "build_record": d.BuildRecord, "contracts": contracts},
+		Current: current, Facts: facts, Site: h.cfg.Site, Override: d.Override,
+		Now: h.cfg.Now().UTC().Format(time.RFC3339),
+	})
 }
 
 func digestOf(r Reported) string {
@@ -266,10 +369,22 @@ func (h *Hub) log(actor, action, target string, detail any) {
 	}
 }
 
-// SetRequest is the body of PUT /v1/nodes/{id}/desired.
+// SetRequest is the body of PUT /v1/nodes/{id}/desired. Override lifts the
+// named holds for this release, if the policy lets them be lifted; the
+// reason is required and goes to the audit log.
 type SetRequest struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
+	Name     string `json:"name"`
+	Version  string `json:"version"`
+	Override *struct {
+		Reason string   `json:"reason"`
+		Lift   []string `json:"lift"`
+	} `json:"override,omitempty"`
+}
+
+// SetResponse says what was set and what, if anything, holds it back now.
+type SetResponse struct {
+	Desired *Desired `json:"desired"`
+	Hold    []Reason `json:"hold"`
 }
 
 func (h *Hub) setDesired(w http.ResponseWriter, r *http.Request, id pki.Identity) {
@@ -281,7 +396,15 @@ func (h *Hub) setDesired(w http.ResponseWriter, r *http.Request, id pki.Identity
 		httpError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	d, err := h.SetDesired(r.Context(), id.String(), node, req.Name, req.Version)
+	var ov *Override
+	if req.Override != nil {
+		if strings.TrimSpace(req.Override.Reason) == "" || len(req.Override.Lift) == 0 {
+			httpError(w, http.StatusBadRequest, "an override needs a reason and the holds it lifts")
+			return
+		}
+		ov = &Override{By: id.String(), Reason: req.Override.Reason, Lift: req.Override.Lift}
+	}
+	d, hold, err := h.SetDesired(r.Context(), id.String(), node, req.Name, req.Version, ov)
 	if err != nil {
 		code := http.StatusUnprocessableEntity
 		var nf notFound
@@ -291,20 +414,20 @@ func (h *Hub) setDesired(w http.ResponseWriter, r *http.Request, id pki.Identity
 		httpError(w, code, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	writeJSON(w, http.StatusOK, SetResponse{Desired: d, Hold: hold})
 }
 
 type notFound struct{ error }
 
 // SetDesired verifies name@version and assigns it to node. The release is
-// pulled and verified now, so a node is never pointed at something that
-// does not verify, and the digest is pinned.
-func (h *Hub) SetDesired(ctx context.Context, actor, node, name, version string) (*Desired, error) {
-	refuse := func(err error) (*Desired, error) {
-		h.mu.Lock()
+// pulled and verified now, so a node is never pointed at something that does
+// not verify, and the digest is pinned. The policy is asked at once: a deny
+// refuses the change; a hold accepts it, and the hub releases it to the node
+// when the hold clears. If the policy cannot be asked, nothing is set.
+func (h *Hub) SetDesired(ctx context.Context, actor, node, name, version string, ov *Override) (*Desired, []Reason, error) {
+	refuse := func(err error) (*Desired, []Reason, error) {
 		h.log(actor, "desired.refused", node, map[string]string{"name": name, "version": version, "error": err.Error()})
-		h.mu.Unlock()
-		return nil, err
+		return nil, nil, err
 	}
 	h.mu.Lock()
 	n, ok := h.nodes[node]
@@ -354,8 +477,26 @@ func (h *Hub) SetDesired(ctx context.Context, actor, node, name, version string)
 	nodeRef := oci.Ref{Host: h.cfg.RegistryForNodes, Repo: ref.Repo, Tag: ref.Tag}
 	d := &Desired{
 		Assignment: Assignment{Ref: nodeRef.String(), Digest: digest, Name: m.Name, Version: m.Version},
-		Commit:     m.Source.Commit, Dirty: *m.Source.Dirty, SetBy: actor, SetAt: h.now(),
+		Commit:     m.Source.Commit, Dirty: *m.Source.Dirty, BuildRecord: m.BuildRecord,
+		Override: ov, SetBy: actor, SetAt: h.now(),
 	}
+	if m.Requires != nil {
+		d.Contracts = m.Requires.Contracts
+	}
+	dec := Decision{}
+	if digestOf(rep) != digest {
+		if dec, err = h.decide(ctx, node, d, rep); err != nil {
+			return refuse(fmt.Errorf("cannot check the rollout policy, so nothing is set: %w", err))
+		}
+	}
+	if len(dec.Deny) > 0 {
+		msgs := make([]string, len(dec.Deny))
+		for i, r := range dec.Deny {
+			msgs[i] = r.Msg
+		}
+		return refuse(fmt.Errorf("the rollout policy denies it: %s", strings.Join(msgs, "; ")))
+	}
+
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var from string
@@ -363,11 +504,19 @@ func (h *Hub) SetDesired(ctx context.Context, actor, node, name, version string)
 		from = n.Desired.Version
 	}
 	n.Desired = d
-	if err := h.save(); err != nil {
-		return nil, err
+	n.Hold, n.Deny, n.HeldSince = nil, nil, ""
+	detail := map[string]any{"from": from, "to": version, "digest": digest, "commit": m.Source.Commit}
+	if ov != nil {
+		detail["override"] = ov
 	}
-	h.log(actor, "desired.set", node, map[string]string{"from": from, "to": version, "digest": digest, "commit": m.Source.Commit})
-	return d, nil
+	h.log(actor, "desired.set", node, detail)
+	if len(dec.Hold) > 0 {
+		h.holdLocked(n, dec)
+	}
+	if err := h.save(); err != nil {
+		return nil, nil, err
+	}
+	return d, dec.Hold, nil
 }
 
 // Nodes returns every node with its state worked out, sorted by id.
@@ -381,6 +530,7 @@ func (h *Hub) Nodes() []NodeView {
 		var rep Reported
 		json.Unmarshal(n.Reported, &rep)
 		seen, _ := time.Parse(time.RFC3339, n.LastSeen)
+		released := n.Released != nil && n.Desired != nil && n.Released.Digest == n.Desired.Digest
 		switch {
 		case n.Desired == nil:
 			v.State = "unassigned"
@@ -390,6 +540,10 @@ func (h *Hub) Nodes() []NodeView {
 			v.State = "in_sync"
 		case digestOf(rep) == n.Desired.Digest:
 			v.State = "unhealthy"
+		case !released && len(n.Deny) > 0:
+			v.State, v.Note = "denied", reasons(n.Deny)
+		case !released && len(n.Hold) > 0:
+			v.State, v.Note = "held", reasons(n.Hold)
 		default:
 			v.State = "updating"
 			if rep.LastError != "" {
@@ -404,6 +558,14 @@ func (h *Hub) Nodes() []NodeView {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
+}
+
+func reasons(rs []Reason) string {
+	msgs := make([]string, len(rs))
+	for i, r := range rs {
+		msgs[i] = r.Msg
+	}
+	return strings.Join(msgs, "; ")
 }
 
 func contains(xs []string, x string) bool {

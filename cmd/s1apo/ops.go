@@ -108,7 +108,9 @@ func runHub(args []string) error {
 	fs := flag.NewFlagSet("hub "+args[0], flag.ExitOnError)
 	h := addHubFlags(fs)
 	asJSON := fs.Bool("json", false, "print JSON")
-	fs.Parse(args[1:])
+	reason := fs.String("override", "", "set: lift the -lift holds for this release, for this reason (recorded in the audit log)")
+	lift := fs.String("lift", "", "set: hold codes to lift, comma-separated, e.g. vehicle_state_unknown")
+	parseInterleaved(fs, args[1:])
 	switch args[0] {
 	case "nodes":
 		var nodes []hub.NodeView
@@ -137,13 +139,23 @@ func runHub(args []string) error {
 		if fs.NArg() != 3 {
 			return fmt.Errorf("hub set NODE NAME VERSION")
 		}
-		var d hub.Desired
-		if err := h.call(http.MethodPut, "/v1/nodes/"+fs.Arg(0)+"/desired",
-			hub.SetRequest{Name: fs.Arg(1), Version: fs.Arg(2)}, &d); err != nil {
+		req := hub.SetRequest{Name: fs.Arg(1), Version: fs.Arg(2)}
+		if *reason != "" || *lift != "" {
+			req.Override = &struct {
+				Reason string   `json:"reason"`
+				Lift   []string `json:"lift"`
+			}{Reason: *reason, Lift: strings.Split(*lift, ",")}
+		}
+		var out hub.SetResponse
+		if err := h.call(http.MethodPut, "/v1/nodes/"+fs.Arg(0)+"/desired", req, &out); err != nil {
 			return err
 		}
+		d := out.Desired
 		fmt.Printf("%s should run %s %s (%s, commit %s), verified by the hub\n",
 			fs.Arg(0), d.Name, d.Version, d.Digest[:19], d.Commit[:12])
+		for _, r := range out.Hold {
+			fmt.Printf("  held for now (%s): %s\n", r.Code, r.Msg)
+		}
 		return nil
 	case "audit":
 		var out struct {
@@ -182,4 +194,21 @@ func printJSON(v any) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
+}
+
+// parseInterleaved parses flags wherever they appear among the arguments, so
+// "hub set node-1 gw 1.1.0 -override why -lift x" works as well as the
+// flags-first form. Positional arguments keep their order.
+func parseInterleaved(fs *flag.FlagSet, args []string) {
+	var positional []string
+	for {
+		fs.Parse(args)
+		args = fs.Args()
+		if len(args) == 0 {
+			break
+		}
+		positional = append(positional, args[0])
+		args = args[1:]
+	}
+	fs.Parse(positional) // no flags left among them; sets fs.Args()
 }

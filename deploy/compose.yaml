@@ -1,4 +1,4 @@
-# D2: a TLS registry, the hub, and two nodes. `make up` makes the dev PKI and
+# D3: a TLS registry, OPA with the rollout policy, the hub, and two nodes. `make up` makes the dev PKI and
 # the node image first. Certificates come from ../pki (git-ignored).
 name: s1apo
 
@@ -19,6 +19,14 @@ services:
     ports:
       - "127.0.0.1:5050:5000"  # 5000 on macOS is the AirPlay receiver
 
+  opa:
+    # The rollout policy, policies/s1apo. Reachable only from the hub.
+    image: ${OPA_IMAGE:?set OPA_IMAGE (see the Makefile)}
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--log-level=error", "--watch", "/policies"]
+    volumes:
+      - ../policies:/policies:ro
+    restart: unless-stopped
+
   hub:
     image: s1apo/node:dev
     entrypoint: ["/s1apo-hub"]
@@ -31,39 +39,47 @@ services:
       - -key=/etc/s1apo/release.pub
       - -registry=registry:5000
       - -stale-after=30s
+      - -opa=http://opa:8181
+      - -site=/etc/s1apo/site.json
     volumes:
+      - ./site.json:/etc/s1apo/site.json:ro
       - ../pki/hub.pem:/etc/s1apo/tls/hub.pem:ro
       - ../pki/hub.key:/etc/s1apo/tls/hub.key:ro
       - ../pki/ca.pem:/etc/s1apo/tls/ca.pem:ro
       - hub-state:/var/lib/s1apo
     ports:
       - "127.0.0.1:7443:7443"
-    depends_on: [registry]
+    depends_on: [registry, opa]
     restart: unless-stopped
 
   node-1:
     <<: *node
     command: [-node=node-1, -key=/etc/s1apo/release.pub, -state=/var/lib/s1apo, -hub=https://hub:7443,
               -cert=/etc/s1apo/tls/node.pem, -cert-key=/etc/s1apo/tls/node.key, -ca=/etc/s1apo/tls/ca.pem,
-              -listen=0.0.0.0:7070, -interval=5s, --, -dry-run, -listen=:14550]
+              -listen=0.0.0.0:7070, -interval=5s, -facts-url=http://127.0.0.1:14560/vehicles,
+              --, -dry-run, -listen=:14550, -status-addr=127.0.0.1:14560, "-vehicles=1=DRN-0001,2=DRN-0002"]
     volumes:
       - ../pki/node-1.pem:/etc/s1apo/tls/node.pem:ro
       - ../pki/node-1.key:/etc/s1apo/tls/node.key:ro
       - ../pki/ca.pem:/etc/s1apo/tls/ca.pem:ro
       - node-1-state:/var/lib/s1apo
-    ports: ["127.0.0.1:7071:7070"]
+    ports:
+      - "127.0.0.1:7071:7070"
+      - "127.0.0.1:14551:14550/udp"  # simulated MAVLink in
 
   node-2:
     <<: *node
     command: [-node=node-2, -key=/etc/s1apo/release.pub, -state=/var/lib/s1apo, -hub=https://hub:7443,
               -cert=/etc/s1apo/tls/node.pem, -cert-key=/etc/s1apo/tls/node.key, -ca=/etc/s1apo/tls/ca.pem,
-              -listen=0.0.0.0:7070, -interval=5s, --, -dry-run, -listen=:14550]
+              -listen=0.0.0.0:7070, -interval=5s, -facts-url=http://127.0.0.1:14560/vehicles,
+              --, -dry-run, -listen=:14550, -status-addr=127.0.0.1:14560, "-vehicles=1=DRN-0101,2=DRN-0102"]
     volumes:
       - ../pki/node-2.pem:/etc/s1apo/tls/node.pem:ro
       - ../pki/node-2.key:/etc/s1apo/tls/node.key:ro
       - ../pki/ca.pem:/etc/s1apo/tls/ca.pem:ro
       - node-2-state:/var/lib/s1apo
-    ports: ["127.0.0.1:7072:7070"]
+    ports:
+      - "127.0.0.1:7072:7070"
 
 volumes:
   registry:

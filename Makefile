@@ -6,7 +6,9 @@
 #   make gateway-bundle  build S1.a's gateway for linux/arm64 and amd64, bundle, sign, verify
 #   make verify          verify $(BUNDLE) with $(KEY).pub
 #
-#   D2, a TLS registry, the hub and two nodes (needs Docker):
+#   make test-policy     the rollout policy's tests, strict check and format (needs Docker)
+#
+#   D2 and D3, a TLS registry, OPA, the hub and two nodes (needs Docker):
 #   make up              dev PKI, node image, then registry (localhost:5050), hub (localhost:7443),
 #                        node-1 and node-2 (status on localhost:7071 and :7072)
 #   make push            publish $(BUNDLE) to the registry
@@ -14,6 +16,7 @@
 #   make set NODE=node-1 VERSION=0.2.0   what a node should run (the hub verifies it first)
 #   make audit           the hub's audit log, chain verified
 #   make d2-demo         the whole D2 story
+#   make d3-demo         D3: an upgrade held while a drone flies, released when it lands
 #   make down            stop everything (registry, hub and node state are kept)
 #
 # Variables: S1A_DIR (default ../S1.a), VERSION (0.1.0), KEY (keys/dev-cosign),
@@ -33,13 +36,15 @@ DEV_KEYS = keys/dev-cosign bin/forger/cosign
 
 # Zot v2.1.23 (built 2026-11-02), pinned by digest
 ZOT_IMAGE ?= ghcr.io/project-zot/zot-minimal-linux-amd64:v2.1.23@sha256:63384d37f482ab49e112e006dba47855edcac567db247d2be9b0fe6a05da7b33
-export ZOT_IMAGE
+# OPA 1.20.2, the version S2 runs, pinned by digest
+OPA_IMAGE ?= openpolicyagent/opa:1.20.2@sha256:7b15f9d96345dfa639322ad97f65a0b38260f95efcdd7f5c24e284228708f06c
+export ZOT_IMAGE OPA_IMAGE
 COMPOSE    = docker compose -f deploy/compose.yaml
 REGISTRY   = localhost:5050
 NODE_ARCH ?= $(shell docker version -f '{{.Server.Arch}}' 2>/dev/null || go env GOARCH)
 
 .PHONY: help test test-go test-schema build dev-keys keys gateway-bins gateway-bundle sign verify clean \
-        dev-pki node-image up push nodes set audit down d2-demo
+        dev-pki node-image up push nodes set audit down d2-demo d3-demo test-policy
 
 help:  ## list the targets
 	@grep -hE '^[a-z][a-z-]*:.*##' $(MAKEFILE_LIST) | sed -e 's/:[^#]*## /|/' | awk -F'|' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -52,6 +57,14 @@ test-go:  ## Go tests, with vet
 
 test-schema:  ## the JSON Schema gives every case in cases.json its verdict
 	uv run --no-project -q --with 'jsonschema[format]==4.25.1' --with 'pytest==8.4.2' pytest -q tests
+
+# OPA in a throwaway container (docker's --rm removes the container, nothing else)
+OPA = docker run --rm -v $(CURDIR)/policies:/policies:ro $(OPA_IMAGE)
+
+test-policy:  ## the rollout policy: opa test, check --strict, fmt
+	$(OPA) test /policies
+	$(OPA) check --strict /policies
+	@test -z "$$($(OPA) fmt --list /policies)" || { echo "run: opa fmt -w policies"; exit 1; }
 
 build:  ## bin/s1apo
 	go build -trimpath -o $(S1APO) ./cmd/s1apo
@@ -126,6 +139,9 @@ down:  ## stop everything; volumes are kept
 
 d2-demo:  ## two nodes, one upgrade, two refusals, the hub down, the audit trail
 	tools/d2-demo.sh
+
+d3-demo:  ## an upgrade held while drones fly and released when they land; overrides; policy down
+	tools/d3-demo.sh
 
 clean:  ## remove bin/ and dist/ (never keys/)
 	rm -rf bin dist

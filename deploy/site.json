@@ -1,0 +1,7 @@
+{
+  "environment": "development",
+  "contracts": ["telemetry/v1"],
+  "require_build_record": false,
+  "max_fact_age_s": 10,
+  "maintenance_windows": []
+}

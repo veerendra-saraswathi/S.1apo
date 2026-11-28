@@ -6,7 +6,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -38,6 +40,9 @@ func run() error {
 	registry := flag.String("registry", "", "registry host:port as the hub reaches it (required)")
 	forNodes := flag.String("registry-for-nodes", "", "registry host:port as nodes reach it (default: -registry)")
 	stale := flag.Duration("stale-after", time.Minute, "a node silent this long is stale")
+	opa := flag.String("opa", "", "OPA server serving policies/s1apo, e.g. http://opa:8181 (required unless -no-policy)")
+	noPolicy := flag.Bool("no-policy", false, "let every change through, with no rollout policy (development only)")
+	sitePath := flag.String("site", "", "site description for the policy, JSON (see deploy/site.json)")
 	flag.Parse()
 	if *cert == "" || *certKey == "" || *ca == "" || *key == "" || *registry == "" {
 		flag.Usage()
@@ -55,7 +60,29 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	var policy hub.Policy
+	switch {
+	case *opa != "":
+		policy = &hub.OPA{URL: *opa, HTTP: &http.Client{Timeout: 5 * time.Second}}
+	case *noPolicy:
+		fmt.Fprintln(os.Stderr, "s1apo-hub: WARNING: no rollout policy; every change goes through")
+	default:
+		return errors.New("needs -opa, or -no-policy to run without a rollout policy")
+	}
+	var site hub.Site
+	if *sitePath != "" {
+		b, err := os.ReadFile(*sitePath)
+		if err != nil {
+			return err
+		}
+		dec := json.NewDecoder(bytes.NewReader(b))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&site); err != nil {
+			return fmt.Errorf("-site: %w", err)
+		}
+	}
 	h, err := hub.New(hub.Config{
+		Policy: policy, Site: site,
 		StateDir: *state, Registry: *registry, RegistryForNodes: *forNodes, Key: pem, StaleAfter: *stale,
 		Client: &oci.Client{HTTP: &http.Client{Timeout: 5 * time.Minute, Transport: &http.Transport{TLSClientConfig: regTLS}}},
 	})

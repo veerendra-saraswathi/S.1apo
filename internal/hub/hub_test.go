@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -39,7 +41,9 @@ type fleet struct {
 	state string
 }
 
-func newFleet(t *testing.T) *fleet {
+func newFleet(t *testing.T) *fleet { return newFleetWith(t, nil) }
+
+func newFleetWith(t *testing.T, policy hub.Policy) *fleet {
 	f := &fleet{t: t, pki: t.TempDir(), reg: ocitest.New(), c: &oci.Client{PlainHTTP: true},
 		key: bundletest.NewSigner(t), clock: time.Now()}
 	t.Cleanup(f.reg.Close)
@@ -51,7 +55,8 @@ func newFleet(t *testing.T) *fleet {
 	must(t, pki.Issue(f.pki, pki.KindOperator, "alice"))
 	f.state = t.TempDir()
 	h, err := hub.New(hub.Config{StateDir: f.state, Registry: f.reg.Host(), Client: f.c, Key: f.key.Pub,
-		StaleAfter: time.Minute, Log: log.New(io.Discard, "", 0), Now: func() time.Time { return f.clock }})
+		StaleAfter: time.Minute, Log: log.New(io.Discard, "", 0), Now: func() time.Time { return f.clock },
+		Policy: policy, Site: hub.Site{Environment: "development", Contracts: []string{"telemetry/v1"}}})
 	must(t, err)
 	t.Cleanup(func() { h.Close() })
 	f.hub = h
@@ -106,7 +111,11 @@ func (f *fleet) node(name string) *node {
 }
 
 func (f *fleet) nodeAt(name, state, marker string) *node {
-	a, err := agent.New(agent.Config{
+	return f.nodeWith(name, state, marker, "")
+}
+
+func (f *fleet) nodeWith(name, state, marker, factsURL string) *node {
+	a, err := agent.New(agent.Config{FactsURL: factsURL,
 		NodeID: name, Key: f.key.Pub, StateDir: state, Args: []string{marker}, Client: f.c,
 		Hub: &agent.HubClient{URL: f.url(), HTTP: f.client(name)}, Log: log.New(io.Discard, "", 0),
 		StopGrace: 2 * time.Second, HealthyAfter: 200 * time.Millisecond,
@@ -256,4 +265,161 @@ func TestFleet(t *testing.T) {
 			t.Errorf("audit %s: %d, want %d (all: %v)", k, count[k], v, count)
 		}
 	}
+}
+
+// fakePolicy has the shape of policies/s1apo/rollout.rego, small enough to
+// read: hold while a vehicle is armed and something runs, deny version 0.4.0,
+// or fail like an unreachable engine. The Rego itself is tested by opa test.
+type fakePolicy struct {
+	mu       sync.Mutex
+	down     bool
+	allowAll bool
+	inputs   []hub.PolicyInput
+}
+
+func (p *fakePolicy) set(f func(*fakePolicy)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f(p)
+}
+
+func (p *fakePolicy) last() hub.PolicyInput {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.inputs[len(p.inputs)-1]
+}
+
+func (p *fakePolicy) Decide(ctx context.Context, in hub.PolicyInput) (hub.Decision, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.inputs = append(p.inputs, in)
+	if p.down {
+		return hub.Decision{}, io.ErrUnexpectedEOF
+	}
+	if p.allowAll {
+		return hub.Decision{}, nil
+	}
+	var d hub.Decision
+	if in.Release["version"] == "0.4.0" {
+		d.Deny = append(d.Deny, hub.Reason{Code: "contract_unsupported", Msg: "0.4.0 speaks telemetry/v9"})
+	}
+	var facts agent.Facts
+	json.Unmarshal(in.Facts, &facts)
+	for _, v := range facts.Vehicles {
+		if v.Armed && in.Current != nil {
+			d.Hold = append(d.Hold, hub.Reason{Code: "vehicle_armed", Msg: v.ObjectKey + " is armed"})
+		}
+	}
+	return d, nil
+}
+
+// gateway serves GET /vehicles like S1.a's mavlink-gateway -status-addr.
+type gateway struct {
+	*httptest.Server
+	armed atomic.Bool
+}
+
+func newGateway(t *testing.T) *gateway {
+	g := &gateway{}
+	g.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"vehicles": []map[string]any{{
+			"object_key": "DRN-0001", "armed": g.armed.Load(), "system_state": "ACTIVE",
+			"last_heartbeat": time.Now().UTC().Format(time.RFC3339Nano)}}})
+	}))
+	t.Cleanup(g.Close)
+	return g
+}
+
+func TestPolicyGatesRollout(t *testing.T) {
+	p := &fakePolicy{}
+	f := newFleetWith(t, p)
+	for _, v := range []string{"0.1.0", "0.2.0", "0.3.0", "0.4.0"} {
+		f.release(v, f.key, runtime.GOARCH)
+	}
+	gw := newGateway(t)
+	dir := t.TempDir()
+	n := f.nodeWith("node-1", filepath.Join(dir, "state"), filepath.Join(dir, "running"), gw.URL+"/vehicles")
+	n.a.Reconcile(ctx)
+
+	// First install: nothing runs yet, so an armed vehicle does not hold it.
+	gw.armed.Store(true)
+	if code, body := f.set("alice", "node-1", "0.1.0"); code != 200 {
+		t.Fatalf("set 0.1.0: %d %s", code, body)
+	}
+	n.a.Reconcile(ctx)
+	n.running(t, "0.1.0")
+
+	// Armed: 0.2.0 is accepted but held, and the node keeps 0.1.0.
+	code, body := f.set("alice", "node-1", "0.2.0")
+	if code != 200 || !strings.Contains(body, "vehicle_armed") {
+		t.Fatalf("set while armed: %d %s", code, body)
+	}
+	n.a.Reconcile(ctx)
+	n.a.Reconcile(ctx)
+	if v := view(f, "node-1"); v.State != "held" || !strings.Contains(v.Note, "DRN-0001 is armed") {
+		t.Fatalf("while armed: %+v", v)
+	}
+	if b, _ := os.ReadFile(n.marker); string(b) != "0.1.0" {
+		t.Fatalf("the node moved while armed: %q", b)
+	}
+	last := p.last()
+	if last.Current == nil || !strings.Contains(string(last.Facts), "DRN-0001") || last.Site.Contracts[0] != "telemetry/v1" {
+		t.Fatalf("the policy was not told what it needs: %+v", last)
+	}
+
+	// Landed: the hold clears on the next check-in and the node upgrades.
+	gw.armed.Store(false)
+	n.a.Reconcile(ctx)
+	n.running(t, "0.2.0")
+	n.a.Reconcile(ctx)
+	if v := view(f, "node-1"); v.State != "in_sync" {
+		t.Fatalf("after landing: %+v", v)
+	}
+
+	// A deny refuses the change outright, and nothing is set.
+	if code, body := f.set("alice", "node-1", "0.4.0"); code != 422 || !strings.Contains(body, "denies it") {
+		t.Fatalf("denied release: %d %s", code, body)
+	}
+	if v := view(f, "node-1"); v.Desired.Version != "0.2.0" {
+		t.Fatalf("a denied release was set: %+v", v.Desired)
+	}
+
+	// The engine is down: nothing is set (fail closed).
+	p.set(func(p *fakePolicy) { p.down = true })
+	if code, body := f.set("alice", "node-1", "0.3.0"); code != 422 || !strings.Contains(body, "cannot check the rollout policy") {
+		t.Fatalf("policy down: %d %s", code, body)
+	}
+	p.set(func(p *fakePolicy) { p.down = false })
+
+	// The hub releases 0.3.0 (its policy saw no armed vehicle), but the drone
+	// arms before the node acts: the node's own interlock keeps 0.2.0.
+	p.set(func(p *fakePolicy) { p.allowAll = true })
+	f.set("alice", "node-1", "0.3.0")
+	gw.armed.Store(true)
+	n.a.Reconcile(ctx)
+	if s := n.a.Status(); !strings.Contains(s.LastError, "held on the node: DRN-0001 armed") || s.Current.Version != "0.2.0" {
+		t.Fatalf("interlock: %+v", s)
+	}
+	gw.armed.Store(false)
+	n.a.Reconcile(ctx)
+	n.running(t, "0.3.0")
+
+	entries, err := audit.Read(filepath.Join(f.state, "audit.jsonl"))
+	must(t, err)
+	count := map[string]int{}
+	for _, e := range entries {
+		count[e.Action]++
+	}
+	if count["rollout.held"] != 1 || count["rollout.released"] < 2 || count["desired.refused"] != 2 {
+		t.Fatalf("audit: %v", count)
+	}
+}
+
+func view(f *fleet, id string) hub.NodeView {
+	for _, v := range f.hub.Nodes() {
+		if v.ID == id {
+			return v
+		}
+	}
+	return hub.NodeView{}
 }

@@ -80,11 +80,18 @@ style as telemetry contract v1.
 
 ## Status
 
-**D0, D1 and D2 are done.**
+**D0 to D3 are done.**
 
 - **D0, the bundle:** release manifest v1 is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 cases. `s1apo bundle` reads os, arch and commit from each binary and writes an SPDX SBOM. `cosign` signs offline, and `s1apo verify` checks the bundle with the Go standard library alone.
 - **D1, registry and agent:** a bundle travels as one OCI artifact through Zot. `s1apo push` and `pull` speak the registry API directly. A version is published once. The agent pulls into staging and verifies before installing. It swaps the `current` symlink, supervises the process, and runs its installed release from disk when the registry is down.
 - **D2, the hub:** `s1apo-hub` holds what every node should run. When an operator runs `s1apo hub set node-1 mavlink-gateway 0.2.0`, the hub pulls that release, verifies its signature, and checks it has a binary for node-1's os/arch. Then it pins the digest. Nodes check in over mutual TLS: their status goes in, their assignment (ref plus digest) comes back. A node refuses a tag that resolves to anything but the pinned digest. It keeps its last assignment on disk, so it carries on when the hub is down. `s1apo hub nodes` shows each node's state: unassigned, updating, in_sync, unhealthy, refused or stale.
+- **D3, the rollout policy:** an operator's desired release reaches a node only when [`policies/s1apo/rollout.rego`](policies/s1apo/rollout.rego), served by OPA, has nothing to deny or hold. The hub asks when the release is set and on every check-in until it lands.
+  - **Deny** (never): a contract the site doesn't serve, a dirty build in production, a missing build record where one is required.
+  - **Hold** (not yet): a vehicle armed; a vehicle silent since it was last heard armed; vehicle state unknown; outside the maintenance window.
+  - **Overrides:** an operator can lift the last three holds with a recorded reason (`s1apo hub set … -override "why" -lift code`). Nothing lifts "armed".
+  - **Where the facts come from:** S1.a's gateway on each node (`-status-addr`, `GET /vehicles`). That's the freshest source and needs no link to S2.
+  - **Two layers:** the agent also refuses to stop its gateway while it reports an armed vehicle, whatever the hub decided.
+  - **Fail closed:** if OPA is unreachable, nothing can be set and nothing is released.
 - **Identity and audit:** every connection is TLS 1.3 with certificates from one CA, and the certificate says what the caller is (`server`, `node` or `operator`). A node can report only for itself; only an operator can change desired state; the registry serves TLS. Every change goes to a hash-chained audit log, which the hub re-verifies before it appends and whenever it is read.
 
 ```
@@ -93,12 +100,15 @@ make dev-keys         # unencrypted development signing key (never for a real re
 make gateway-bundle   # build, bundle, sign and verify S1.a's gateway
 make d2-demo          # registry + hub + 2 nodes: assign, upgrade one, refuse a forgery,
                       # refuse impersonation, survive the hub going down, spot a stale node
+make d3-demo          # + OPA and simulated drones: an upgrade held while they fly, released
+                      # when they land; armed can't be overridden; silent-while-armed can
+make test-policy      # the rollout policy: 22 opa tests, strict check, format
 make nodes | audit    # the fleet, and its audit log
 make set NODE=node-1 VERSION=0.2.0
 make down             # stop the stack; state is kept
 ```
 
-The whole stack (registry, hub, two nodes) runs in about 81 MiB of memory, from one 36.8 MB `FROM scratch` image plus Zot. The registry listens on `localhost:5050`, because on macOS port 5000 is the AirPlay receiver.
+The whole stack (registry, OPA, hub, two nodes) runs in about 105 MiB of memory, from one `FROM scratch` image plus Zot and OPA (the 1.20.2 image S2 already uses). The registry listens on `localhost:5050`, because on macOS port 5000 is the AirPlay receiver.
 
 **Known limits of D2:**
 
@@ -107,6 +117,8 @@ The whole stack (registry, hub, two nodes) runs in about 81 MiB of memory, from 
 - **Any certificate the CA signs as a node can enrol.** There is no enrolment approval yet.
 - **The registry accepts anonymous pushes.** Signatures protect the nodes, but registry auth is still to come.
 - **The audit chain shows tampering but cannot stop a full rewrite.** Its head hash should be recorded somewhere the hub's host cannot write (D5).
-- **No constraints yet (D3), and no automatic rollback (D4).**
+- **The hub checks a release against the node's facts only on check-in** (every 5 s in the demo). A drone that arms in between is caught by the node's own interlock.
+- **The maintenance window is in UTC.** The site's contracts are declared in `deploy/site.json`, not read from S2.
+- **No automatic rollback yet (D4).**
 
-D3 is next: rules a change must pass. Examples: no upgrade while a drone is airborne, a maintenance window, a contract match.
+D4 is next: a health check after each install, automatic rollback to the last good release, and export and import across an air gap.

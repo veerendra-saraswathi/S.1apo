@@ -54,13 +54,18 @@ type Config struct {
 	// Hub, when set, is where the node checks in: it sends its status and
 	// receives its assignment, a ref and the digest the hub verified. The last
 	// assignment is kept on disk, so a node that loses the hub keeps going.
-	Hub      *HubClient
-	Key      []byte // release public key, PEM
-	StateDir string
-	Args     []string // passed to the installed binary
-	Interval time.Duration
-	Client   *oci.Client
-	Log      *log.Logger
+	Hub *HubClient
+	// FactsURL is the gateway's GET /vehicles. When set, the node reports
+	// what it says, and never stops the running release while it reports an
+	// armed vehicle heard within FactsMaxAge (default 10 s).
+	FactsURL    string
+	FactsMaxAge time.Duration
+	Key         []byte // release public key, PEM
+	StateDir    string
+	Args        []string // passed to the installed binary
+	Interval    time.Duration
+	Client      *oci.Client
+	Log         *log.Logger
 	// StopGrace is how long a stopped process gets between SIGTERM and SIGKILL.
 	StopGrace time.Duration
 	// HealthyAfter is how long a process must stay up to count as healthy.
@@ -82,6 +87,7 @@ type Status struct {
 	LastCheck string   `json:"last_check,omitempty"`
 	LastError string   `json:"last_error,omitempty"`
 	Refused   []string `json:"refused,omitempty"` // digests refused, most recent last
+	Facts     *Facts   `json:"facts"`
 }
 
 type Release struct {
@@ -127,6 +133,9 @@ func New(cfg Config) (*Agent, error) {
 	}
 	if cfg.StopGrace <= 0 {
 		cfg.StopGrace = 10 * time.Second
+	}
+	if cfg.FactsMaxAge <= 0 {
+		cfg.FactsMaxAge = 10 * time.Second
 	}
 	if cfg.HealthyAfter <= 0 {
 		cfg.HealthyAfter = 5 * time.Second
@@ -200,6 +209,9 @@ func (a *Agent) Run(ctx context.Context) error {
 // Reconcile makes one pass: resolve, and install if the digest changed.
 func (a *Agent) Reconcile(ctx context.Context) {
 	now := time.Now().UTC().Format(time.RFC3339)
+	if facts := a.readFacts(ctx); facts != nil {
+		a.update(func(s *Status) { s.Facts = facts })
+	}
 	if a.cfg.Hub != nil {
 		a.checkIn(ctx)
 	} else if a.cfg.DesiredFile != "" {
@@ -239,6 +251,14 @@ func (a *Agent) Reconcile(ctx context.Context) {
 	if refused {
 		a.update(func(s *Status) { s.LastCheck = now })
 		return
+	}
+	if cur != nil {
+		if armed := a.armedNow(ctx); len(armed) > 0 {
+			msg := "held on the node: " + joinKeys(armed) + " armed; not stopping " + cur.Name + " " + cur.Version
+			a.logf("%s", msg)
+			a.update(func(s *Status) { s.LastCheck, s.LastError = now, msg })
+			return
+		}
 	}
 	rel, dir, err := a.fetch(ctx, ref, digest)
 	if err != nil {
