@@ -51,12 +51,16 @@ type Config struct {
 	// every pass (until the hub sets it, at D2). A bad or missing file keeps
 	// the last good reference.
 	DesiredFile string
-	Key         []byte // release public key, PEM
-	StateDir    string
-	Args        []string // passed to the installed binary
-	Interval    time.Duration
-	Client      *oci.Client
-	Log         *log.Logger
+	// Hub, when set, is where the node checks in: it sends its status and
+	// receives its assignment, a ref and the digest the hub verified. The last
+	// assignment is kept on disk, so a node that loses the hub keeps going.
+	Hub      *HubClient
+	Key      []byte // release public key, PEM
+	StateDir string
+	Args     []string // passed to the installed binary
+	Interval time.Duration
+	Client   *oci.Client
+	Log      *log.Logger
 	// StopGrace is how long a stopped process gets between SIGTERM and SIGKILL.
 	StopGrace time.Duration
 	// HealthyAfter is how long a process must stay up to count as healthy.
@@ -67,7 +71,12 @@ type Config struct {
 // Status is what the agent reports.
 type Status struct {
 	Node      string   `json:"node"`
+	OS        string   `json:"os"`
+	Arch      string   `json:"arch"`
 	Desired   string   `json:"desired"`
+	Pinned    string   `json:"pinned,omitempty"` // the digest the hub verified
+	HubError  string   `json:"hub_error,omitempty"`
+	LastHub   string   `json:"last_hub,omitempty"` // last successful check-in
 	Current   *Release `json:"current"`
 	Process   Process  `json:"process"`
 	LastCheck string   `json:"last_check,omitempty"`
@@ -101,6 +110,7 @@ type Agent struct {
 
 	mu      sync.Mutex
 	ref     oci.Ref
+	pinned  string
 	status  Status
 	refused map[string]bool
 	proc    *exec.Cmd
@@ -133,7 +143,13 @@ func New(cfg Config) (*Agent, error) {
 		}
 	}
 	a := &Agent{cfg: cfg, ref: cfg.Ref, refused: map[string]bool{}}
-	a.status = Status{Node: cfg.NodeID, Desired: cfg.Ref.String()}
+	a.status = Status{Node: cfg.NodeID, OS: cfg.OS, Arch: cfg.Arch}
+	if cfg.Ref.Host != "" {
+		a.status.Desired = cfg.Ref.String()
+	}
+	if cfg.Hub != nil {
+		a.loadAssignment()
+	}
 	return a, nil
 }
 
@@ -184,7 +200,9 @@ func (a *Agent) Run(ctx context.Context) error {
 // Reconcile makes one pass: resolve, and install if the digest changed.
 func (a *Agent) Reconcile(ctx context.Context) {
 	now := time.Now().UTC().Format(time.RFC3339)
-	if a.cfg.DesiredFile != "" {
+	if a.cfg.Hub != nil {
+		a.checkIn(ctx)
+	} else if a.cfg.DesiredFile != "" {
 		if err := a.readDesired(); err != nil {
 			a.logf("desired file: %v", err)
 			a.update(func(s *Status) { s.LastCheck, s.LastError = now, err.Error() })
@@ -192,11 +210,18 @@ func (a *Agent) Reconcile(ctx context.Context) {
 		}
 	}
 	a.mu.Lock()
-	ref := a.ref
+	ref, pinned := a.ref, a.pinned
 	a.mu.Unlock()
+	if ref.Host == "" {
+		a.update(func(s *Status) { s.LastCheck, s.LastError = now, "no assignment yet" })
+		return
+	}
 	digest, err := a.cfg.Client.Resolve(ctx, ref)
 	if err == nil && digest == "" {
 		err = fmt.Errorf("%s does not exist in the registry", ref)
+	}
+	if err == nil && pinned != "" && digest != pinned {
+		err = fmt.Errorf("%s resolves to %s, but the hub verified %s: not installing", ref, short(digest), short(pinned))
 	}
 	if err != nil {
 		a.logf("keeping what runs: %v", err)
@@ -233,6 +258,9 @@ func (a *Agent) Reconcile(ctx context.Context) {
 		return
 	}
 	a.update(func(s *Status) { s.LastCheck, s.LastError = now, "" })
+	if a.cfg.Hub != nil {
+		a.checkIn(ctx) // report the change now, not a pass later
+	}
 }
 
 // fetch pulls the release into staging and verifies it; only then does it
@@ -431,6 +459,9 @@ func (a *Agent) start(rel *Release) error {
 	}()
 	return nil
 }
+
+// Stop ends the running process, as Run does when its context ends.
+func (a *Agent) Stop() { a.stop() }
 
 // stop ends the running process: SIGTERM, then SIGKILL after StopGrace.
 func (a *Agent) stop() {

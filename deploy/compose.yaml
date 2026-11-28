@@ -1,5 +1,11 @@
-# D1: a registry and one node. `make up` builds the node image first.
+# D2: a TLS registry, the hub, and two nodes. `make up` makes the dev PKI and
+# the node image first. Certificates come from ../pki (git-ignored).
 name: s1apo
+
+x-node: &node
+  image: s1apo/node:dev
+  depends_on: [hub]
+  restart: unless-stopped
 
 services:
   registry:
@@ -7,35 +13,60 @@ services:
     command: ["serve", "/etc/zot/config.json"]
     volumes:
       - ./zot/config.json:/etc/zot/config.json:ro
+      - ../pki/registry.pem:/etc/zot/tls/registry.pem:ro
+      - ../pki/registry.key:/etc/zot/tls/registry.key:ro
       - registry:/var/lib/registry
     ports:
       - "127.0.0.1:5050:5000"  # 5000 on macOS is the AirPlay receiver
-    networks:
-      default:
-        aliases: [registry.localhost]
+
+  hub:
+    image: s1apo/node:dev
+    entrypoint: ["/s1apo-hub"]
+    command:
+      - -state=/var/lib/s1apo
+      - -listen=:7443
+      - -cert=/etc/s1apo/tls/hub.pem
+      - -cert-key=/etc/s1apo/tls/hub.key
+      - -ca=/etc/s1apo/tls/ca.pem
+      - -key=/etc/s1apo/release.pub
+      - -registry=registry:5000
+      - -stale-after=30s
+    volumes:
+      - ../pki/hub.pem:/etc/s1apo/tls/hub.pem:ro
+      - ../pki/hub.key:/etc/s1apo/tls/hub.key:ro
+      - ../pki/ca.pem:/etc/s1apo/tls/ca.pem:ro
+      - hub-state:/var/lib/s1apo
+    ports:
+      - "127.0.0.1:7443:7443"
+    depends_on: [registry]
+    restart: unless-stopped
 
   node-1:
-    image: s1apo/node:dev
-    depends_on: [registry]
-    # The node reaches the registry as registry.localhost: plain http is
-    # allowed only to localhost names, and TLS comes with the hub (D2).
-    command:
-      - -node=node-1
-      - -key=/etc/s1apo/release.pub
-      - -state=/var/lib/s1apo
-      - -desired-file=/etc/s1apo/desired/ref
-      - -listen=0.0.0.0:7070
-      - -interval=5s
-      - -plain-http
-      - --
-      - -dry-run
-      - -listen=:14550
+    <<: *node
+    command: [-node=node-1, -key=/etc/s1apo/release.pub, -state=/var/lib/s1apo, -hub=https://hub:7443,
+              -cert=/etc/s1apo/tls/node.pem, -cert-key=/etc/s1apo/tls/node.key, -ca=/etc/s1apo/tls/ca.pem,
+              -listen=0.0.0.0:7070, -interval=5s, --, -dry-run, -listen=:14550]
     volumes:
+      - ../pki/node-1.pem:/etc/s1apo/tls/node.pem:ro
+      - ../pki/node-1.key:/etc/s1apo/tls/node.key:ro
+      - ../pki/ca.pem:/etc/s1apo/tls/ca.pem:ro
       - node-1-state:/var/lib/s1apo
-      - ./nodes/node-1:/etc/s1apo/desired:ro
-    ports:
-      - "127.0.0.1:7071:7070"
+    ports: ["127.0.0.1:7071:7070"]
+
+  node-2:
+    <<: *node
+    command: [-node=node-2, -key=/etc/s1apo/release.pub, -state=/var/lib/s1apo, -hub=https://hub:7443,
+              -cert=/etc/s1apo/tls/node.pem, -cert-key=/etc/s1apo/tls/node.key, -ca=/etc/s1apo/tls/ca.pem,
+              -listen=0.0.0.0:7070, -interval=5s, --, -dry-run, -listen=:14550]
+    volumes:
+      - ../pki/node-2.pem:/etc/s1apo/tls/node.pem:ro
+      - ../pki/node-2.key:/etc/s1apo/tls/node.key:ro
+      - ../pki/ca.pem:/etc/s1apo/tls/ca.pem:ro
+      - node-2-state:/var/lib/s1apo
+    ports: ["127.0.0.1:7072:7070"]
 
 volumes:
   registry:
+  hub-state:
   node-1-state:
+  node-2-state:

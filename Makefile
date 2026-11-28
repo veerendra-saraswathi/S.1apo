@@ -6,13 +6,15 @@
 #   make gateway-bundle  build S1.a's gateway for linux/arm64 and amd64, bundle, sign, verify
 #   make verify          verify $(BUNDLE) with $(KEY).pub
 #
-#   D1, a registry and a node (needs Docker):
-#   make up              start Zot on localhost:5050 and node-1 (status on localhost:7071)
+#   D2, a TLS registry, the hub and two nodes (needs Docker):
+#   make up              dev PKI, node image, then registry (localhost:5050), hub (localhost:7443),
+#                        node-1 and node-2 (status on localhost:7071 and :7072)
 #   make push            publish $(BUNDLE) to the registry
-#   make want            tell node-1 to run mavlink-gateway $(VERSION)
-#   make status          what node-1 runs
-#   make d1-demo         the whole D1 story: install 0.1.0, upgrade to 0.2.0, refuse a forgery
-#   make down            stop them (registry and node state are kept)
+#   make nodes           the fleet, as the hub sees it
+#   make set NODE=node-1 VERSION=0.2.0   what a node should run (the hub verifies it first)
+#   make audit           the hub's audit log, chain verified
+#   make d2-demo         the whole D2 story
+#   make down            stop everything (registry, hub and node state are kept)
 #
 # Variables: S1A_DIR (default ../S1.a), VERSION (0.1.0), KEY (keys/dev-cosign),
 # BUILD_RECORD (an S2 build record for this exact commit; empty by default).
@@ -31,12 +33,13 @@ DEV_KEYS = keys/dev-cosign bin/forger/cosign
 
 # Zot v2.1.23 (built 2026-11-02), pinned by digest
 ZOT_IMAGE ?= ghcr.io/project-zot/zot-minimal-linux-amd64:v2.1.23@sha256:63384d37f482ab49e112e006dba47855edcac567db247d2be9b0fe6a05da7b33
-COMPOSE    = ZOT_IMAGE=$(ZOT_IMAGE) docker compose -f deploy/compose.yaml
+export ZOT_IMAGE
+COMPOSE    = docker compose -f deploy/compose.yaml
 REGISTRY   = localhost:5050
 NODE_ARCH ?= $(shell docker version -f '{{.Server.Arch}}' 2>/dev/null || go env GOARCH)
 
 .PHONY: help test test-go test-schema build dev-keys keys gateway-bins gateway-bundle sign verify clean \
-        node-image up push want status down d1-demo
+        dev-pki node-image up push nodes set audit down d2-demo
 
 help:  ## list the targets
 	@grep -hE '^[a-z][a-z-]*:.*##' $(MAKEFILE_LIST) | sed -e 's/:[^#]*## /|/' | awk -F'|' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -86,31 +89,43 @@ sign:  ## sign $(BUNDLE)/manifest.json with $(KEY).key, offline (the release key
 verify: build  ## verify $(BUNDLE) with $(KEY).pub
 	$(S1APO) verify -key $(KEY).pub $(BUNDLE)
 
-node-image:  ## the node image: a linux s1apo-agent and $(KEY).pub, FROM scratch
-	GOOS=linux GOARCH=$(NODE_ARCH) CGO_ENABLED=0 go build -trimpath -o deploy/node/s1apo-agent ./cmd/s1apo-agent
+dev-pki:  ## a development CA and certificates in pki/: registry, hub, node-1, node-2, operator
+	@test -f pki/ca.pem || { \
+		$(S1APO) pki init -dir pki && \
+		$(S1APO) pki issue -dir pki -kind server -name registry -dns registry && \
+		$(S1APO) pki issue -dir pki -kind server -name hub -dns hub && \
+		$(S1APO) pki issue -dir pki -kind node -name node-1 && \
+		$(S1APO) pki issue -dir pki -kind node -name node-2 && \
+		$(S1APO) pki issue -dir pki -kind operator -name operator; }
+	@chmod 644 pki/*.key  # read by the containers' users through the bind mounts; development only
+
+node-image:  ## one image for the hub and the nodes: linux s1apo-agent, s1apo-hub and $(KEY).pub, FROM scratch
+	GOOS=linux GOARCH=$(NODE_ARCH) CGO_ENABLED=0 go build -trimpath -o deploy/node/ ./cmd/s1apo-agent ./cmd/s1apo-hub
 	cp $(KEY).pub deploy/node/release.pub
 	docker build -q -t s1apo/node:dev deploy/node
 
-up: node-image  ## start the registry and node-1
+up: build dev-pki node-image  ## start the registry, the hub and two nodes
 	$(COMPOSE) up -d
-	@echo "registry on $(REGISTRY); node-1 status on http://localhost:7071/status"
+	@echo "registry localhost:5050, hub https://localhost:7443, node-1 :7071, node-2 :7072"
 
 push: build  ## publish $(BUNDLE) to the registry, verified first
-	$(S1APO) push -key $(KEY).pub -registry $(REGISTRY) -plain-http $(BUNDLE)
+	$(S1APO) push -key $(KEY).pub -registry $(REGISTRY) -ca pki/ca.pem $(BUNDLE)
 
-want:  ## node-1 should run mavlink-gateway $(VERSION)
-	mkdir -p deploy/nodes/node-1
-	echo "registry.localhost:5000/s1apo/mavlink-gateway:$(VERSION)" > deploy/nodes/node-1/ref.tmp
-	mv deploy/nodes/node-1/ref.tmp deploy/nodes/node-1/ref
+nodes: build  ## the fleet, as the hub sees it
+	@$(S1APO) hub nodes
 
-status:  ## what node-1 runs
-	@curl -fsS http://localhost:7071/status
+set: build  ## NODE should run mavlink-gateway VERSION
+	@test -n "$(NODE)" || { echo "set NODE=node-1"; exit 1; }
+	$(S1APO) hub set $(NODE) mavlink-gateway $(VERSION)
 
-down:  ## stop the registry and node-1; their volumes are kept
+audit: build  ## the hub's audit log
+	@$(S1APO) hub audit
+
+down:  ## stop everything; volumes are kept
 	$(COMPOSE) down
 
-d1-demo:  ## install 0.1.0, upgrade to 0.2.0, refuse 0.3.0 signed by another key
-	tools/d1-demo.sh
+d2-demo:  ## two nodes, one upgrade, two refusals, the hub down, the audit trail
+	tools/d2-demo.sh
 
 clean:  ## remove bin/ and dist/ (never keys/)
 	rm -rf bin dist

@@ -14,12 +14,14 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/veerendra-saraswathi/S.1apo/internal/bundle"
 	"github.com/veerendra-saraswathi/S.1apo/internal/oci"
+	"github.com/veerendra-saraswathi/S.1apo/internal/pki"
 )
 
 type list []string
@@ -41,6 +43,10 @@ func main() {
 		err = runPush(os.Args[2:])
 	case "pull":
 		err = runPull(os.Args[2:])
+	case "pki":
+		err = runPKI(os.Args[2:])
+	case "hub":
+		err = runHub(os.Args[2:])
 	default:
 		usage()
 	}
@@ -51,7 +57,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: s1apo bundle [flags] | verify -key PUB DIR | push -key PUB -registry HOST DIR | pull -key PUB REF DIR")
+	fmt.Fprintln(os.Stderr, "usage: s1apo bundle | verify | push | pull | pki init|issue | hub nodes|set|audit")
 	os.Exit(2)
 }
 
@@ -132,6 +138,7 @@ func runPush(args []string) error {
 	key := fs.String("key", "", "release public key, PEM (required)")
 	registry := fs.String("registry", "", "registry host[:port] (required)")
 	plain := fs.Bool("plain-http", false, "plain http (a registry on localhost only)")
+	ca := fs.String("ca", "", "CA that signs the registry's certificate")
 	fs.Parse(args)
 	if *key == "" || *registry == "" || fs.NArg() != 1 {
 		return fmt.Errorf("push needs -key, -registry and one bundle directory")
@@ -145,7 +152,10 @@ func runPush(args []string) error {
 		return err
 	}
 	ref := oci.Ref{Host: *registry, Repo: "s1apo/" + m.Name, Tag: m.Version}
-	c := &oci.Client{PlainHTTP: *plain}
+	c, err := registryClient(*plain, *ca)
+	if err != nil {
+		return err
+	}
 	d, err := c.Push(context.Background(), ref, fs.Arg(0), m)
 	if err != nil {
 		return err
@@ -160,6 +170,7 @@ func runPull(args []string) error {
 	fs := flag.NewFlagSet("pull", flag.ExitOnError)
 	key := fs.String("key", "", "release public key, PEM (required)")
 	plain := fs.Bool("plain-http", false, "plain http (a registry on localhost only)")
+	ca := fs.String("ca", "", "CA that signs the registry's certificate")
 	fs.Parse(args)
 	if *key == "" || fs.NArg() != 2 {
 		return fmt.Errorf("pull needs -key, a reference and a directory to create")
@@ -172,7 +183,10 @@ func runPull(args []string) error {
 	if err != nil {
 		return err
 	}
-	c := &oci.Client{PlainHTTP: *plain}
+	c, err := registryClient(*plain, *ca)
+	if err != nil {
+		return err
+	}
 	d, err := c.Pull(context.Background(), ref, fs.Arg(1))
 	if err != nil {
 		return err
@@ -184,4 +198,16 @@ func runPull(args []string) error {
 	}
 	fmt.Printf("pulled and verified %s@%s: %s %s, %d artifacts\n", ref, d, m.Name, m.Version, len(m.Artifacts))
 	return nil
+}
+
+func registryClient(plain bool, ca string) (*oci.Client, error) {
+	c := &oci.Client{PlainHTTP: plain}
+	if ca != "" {
+		cfg, err := pki.ClientTLS("", "", ca)
+		if err != nil {
+			return nil, err
+		}
+		c.HTTP = &http.Client{Timeout: 10 * time.Minute, Transport: &http.Transport{TLSClientConfig: cfg}}
+	}
+	return c, nil
 }

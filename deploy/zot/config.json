@@ -1,6 +1,10 @@
 {
   "distSpecVersion": "1.1.1",
   "storage": {"rootDirectory": "/var/lib/registry", "dedupe": true, "gc": true},
-  "http": {"address": "0.0.0.0", "port": "5000"},
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5000",
+    "tls": {"cert": "/etc/zot/tls/registry.pem", "key": "/etc/zot/tls/registry.key"}
+  },
   "log": {"level": "info"}
 }

@@ -19,3 +19,5 @@ __pycache__/
 .DS_Store
 deploy/node/s1apo-agent
 deploy/node/release.pub
+deploy/node/s1apo-hub
+pki/

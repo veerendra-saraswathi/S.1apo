@@ -80,29 +80,33 @@ style as telemetry contract v1.
 
 ## Status
 
-**D0 and D1 are done.**
+**D0, D1 and D2 are done.**
 
-- **D0:** release manifest v1 is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 conformance cases. `s1apo bundle` packages S1.a's gateway for linux/arm64 and amd64. It reads os, arch and commit from each binary and writes an SPDX SBOM. `cosign` signs offline, and `s1apo verify` checks the bundle with the Go standard library alone.
-- **D1:** a bundle travels as one OCI artifact (`application/vnd.s1apo.release.v1+json`, one layer per file) through a Zot registry. `s1apo push` and `pull` speak the registry API directly, so a node needs no registry tool. A version is published once; pushing other content under it is refused.
-- **The agent** (`s1apo-agent`) pulls into staging, verifies the bundle, installs it under `releases/`, swaps the `current` symlink, supervises the process, and reports at `/status`. It refuses a bundle signed by another key and keeps what runs. When the registry is down, it runs the installed release from disk, re-verifying it first.
+- **D0, the bundle:** release manifest v1 is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 cases. `s1apo bundle` reads os, arch and commit from each binary and writes an SPDX SBOM. `cosign` signs offline, and `s1apo verify` checks the bundle with the Go standard library alone.
+- **D1, registry and agent:** a bundle travels as one OCI artifact through Zot. `s1apo push` and `pull` speak the registry API directly. A version is published once. The agent pulls into staging and verifies before installing. It swaps the `current` symlink, supervises the process, and runs its installed release from disk when the registry is down.
+- **D2, the hub:** `s1apo-hub` holds what every node should run. When an operator runs `s1apo hub set node-1 mavlink-gateway 0.2.0`, the hub pulls that release, verifies its signature, and checks it has a binary for node-1's os/arch. Then it pins the digest. Nodes check in over mutual TLS: their status goes in, their assignment (ref plus digest) comes back. A node refuses a tag that resolves to anything but the pinned digest. It keeps its last assignment on disk, so it carries on when the hub is down. `s1apo hub nodes` shows each node's state: unassigned, updating, in_sync, unhealthy, refused or stale.
+- **Identity and audit:** every connection is TLS 1.3 with certificates from one CA, and the certificate says what the caller is (`server`, `node` or `operator`). A node can report only for itself; only an operator can change desired state; the registry serves TLS. Every change goes to a hash-chained audit log, which the hub re-verifies before it appends and whenever it is read.
 
 ```
-make test             # Go tests (incl. an in-memory registry) + schema cases
-make dev-keys         # unencrypted development key (never for a real release)
+make test             # Go tests (in-memory registry, real mTLS, two agents) + schema cases
+make dev-keys         # unencrypted development signing key (never for a real release)
 make gateway-bundle   # build, bundle, sign and verify S1.a's gateway
-make d1-demo          # Zot + node-1: install 0.1.0, upgrade to 0.2.0, refuse a forged 0.3.0
-make status           # what node-1 runs;  make down  stops the stack
+make d2-demo          # registry + hub + 2 nodes: assign, upgrade one, refuse a forgery,
+                      # refuse impersonation, survive the hub going down, spot a stale node
+make nodes | audit    # the fleet, and its audit log
+make set NODE=node-1 VERSION=0.2.0
+make down             # stop the stack; state is kept
 ```
 
-The registry listens on `localhost:5050`, because on macOS port 5000 is the AirPlay receiver. The node image is `FROM scratch`: the agent and the release public key only, 17.7 MB.
+The whole stack (registry, hub, two nodes) runs in about 81 MiB of memory, from one 36.8 MB `FROM scratch` image plus Zot. The registry listens on `localhost:5050`, because on macOS port 5000 is the AirPlay receiver.
 
-For a real release, run `make keys` (cosign asks for a password), then `make gateway-bundle KEY=keys/release`.
+**Known limits of D2:**
 
-**Known limits of D1:**
+- **Hub state is files, not Postgres:** `nodes.json` plus `audit.jsonl`. One hub per site needs no database, and this avoids one for now; Postgres comes with S2 integration (D5).
+- **The dev CA's key is a file, and the dev key files are readable inside the containers.** A deployment keeps the CA offline and issues certificates at enrolment.
+- **Any certificate the CA signs as a node can enrol.** There is no enrolment approval yet.
+- **The registry accepts anonymous pushes.** Signatures protect the nodes, but registry auth is still to come.
+- **The audit chain shows tampering but cannot stop a full rewrite.** Its head hash should be recorded somewhere the hub's host cannot write (D5).
+- **No constraints yet (D3), and no automatic rollback (D4).**
 
-- The registry runs over plain HTTP, allowed only to `localhost` names; TLS comes with D2.
-- Nodes read their desired release from a file until the hub sets it (D2).
-- There are no constraints yet (D3).
-- A failing release is restarted with back-off, not rolled back (D4).
-
-D2 is next: the hub, which holds the desired state and reconciles nodes against it.
+D3 is next: rules a change must pass. Examples: no upgrade while a drone is airborne, a maintenance window, a contract match.
