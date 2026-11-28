@@ -17,3 +17,5 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+deploy/node/s1apo-agent
+deploy/node/release.pub

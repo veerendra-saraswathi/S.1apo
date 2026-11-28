@@ -6,9 +6,12 @@
 //	    -out dist/mavlink-gateway-0.1.0
 //	cosign sign-blob ... (see the Makefile's sign target)
 //	s1apo verify -key keys/cosign.pub dist/mavlink-gateway-0.1.0
+//	s1apo push -key keys/cosign.pub -registry localhost:5000 -plain-http dist/mavlink-gateway-0.1.0
+//	s1apo pull -key keys/cosign.pub -plain-http localhost:5000/s1apo/mavlink-gateway:0.1.0 DIR
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -16,6 +19,7 @@ import (
 	"time"
 
 	"github.com/veerendra-saraswathi/S.1apo/internal/bundle"
+	"github.com/veerendra-saraswathi/S.1apo/internal/oci"
 )
 
 type list []string
@@ -33,6 +37,10 @@ func main() {
 		err = runBundle(os.Args[2:])
 	case "verify":
 		err = runVerify(os.Args[2:])
+	case "push":
+		err = runPush(os.Args[2:])
+	case "pull":
+		err = runPull(os.Args[2:])
 	default:
 		usage()
 	}
@@ -43,7 +51,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: s1apo bundle [flags] | s1apo verify -key PUB DIR")
+	fmt.Fprintln(os.Stderr, "usage: s1apo bundle [flags] | verify -key PUB DIR | push -key PUB -registry HOST DIR | pull -key PUB REF DIR")
 	os.Exit(2)
 }
 
@@ -114,5 +122,66 @@ func runVerify(args []string) error {
 		}
 		fmt.Printf("  %-7s %-24s%s  %d bytes  sha256 %s\n", a.Kind, a.Name, target, *a.Size, a.SHA256[:16])
 	}
+	return nil
+}
+
+// runPush publishes a bundle, after verifying it: a registry never holds a
+// bundle its own key does not verify.
+func runPush(args []string) error {
+	fs := flag.NewFlagSet("push", flag.ExitOnError)
+	key := fs.String("key", "", "release public key, PEM (required)")
+	registry := fs.String("registry", "", "registry host[:port] (required)")
+	plain := fs.Bool("plain-http", false, "plain http (a registry on localhost only)")
+	fs.Parse(args)
+	if *key == "" || *registry == "" || fs.NArg() != 1 {
+		return fmt.Errorf("push needs -key, -registry and one bundle directory")
+	}
+	pem, err := os.ReadFile(*key)
+	if err != nil {
+		return err
+	}
+	m, err := bundle.Verify(fs.Arg(0), pem)
+	if err != nil {
+		return err
+	}
+	ref := oci.Ref{Host: *registry, Repo: "s1apo/" + m.Name, Tag: m.Version}
+	c := &oci.Client{PlainHTTP: *plain}
+	d, err := c.Push(context.Background(), ref, fs.Arg(0), m)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("pushed %s@%s\n", ref, d)
+	return nil
+}
+
+// runPull fetches a release and verifies it; a bundle that does not verify is
+// removed.
+func runPull(args []string) error {
+	fs := flag.NewFlagSet("pull", flag.ExitOnError)
+	key := fs.String("key", "", "release public key, PEM (required)")
+	plain := fs.Bool("plain-http", false, "plain http (a registry on localhost only)")
+	fs.Parse(args)
+	if *key == "" || fs.NArg() != 2 {
+		return fmt.Errorf("pull needs -key, a reference and a directory to create")
+	}
+	pem, err := os.ReadFile(*key)
+	if err != nil {
+		return err
+	}
+	ref, err := oci.ParseRef(fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	c := &oci.Client{PlainHTTP: *plain}
+	d, err := c.Pull(context.Background(), ref, fs.Arg(1))
+	if err != nil {
+		return err
+	}
+	m, err := bundle.Verify(fs.Arg(1), pem)
+	if err != nil {
+		os.RemoveAll(fs.Arg(1))
+		return fmt.Errorf("%w (removed %s)", err, fs.Arg(1))
+	}
+	fmt.Printf("pulled and verified %s@%s: %s %s, %d artifacts\n", ref, d, m.Name, m.Version, len(m.Artifacts))
 	return nil
 }

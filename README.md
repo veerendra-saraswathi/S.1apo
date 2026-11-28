@@ -80,14 +80,29 @@ style as telemetry contract v1.
 
 ## Status
 
-**D0 is done.** The release manifest v1 contract is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 conformance cases. `s1apo bundle` packages S1.a's gateway for linux/arm64 and amd64. It reads each binary's os, arch and commit from the binary itself and writes an SPDX SBOM. `cosign` signs the manifest offline, and `s1apo verify` checks the bundle with the Go standard library alone.
+**D0 and D1 are done.**
+
+- **D0:** release manifest v1 is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 conformance cases. `s1apo bundle` packages S1.a's gateway for linux/arm64 and amd64. It reads os, arch and commit from each binary and writes an SPDX SBOM. `cosign` signs offline, and `s1apo verify` checks the bundle with the Go standard library alone.
+- **D1:** a bundle travels as one OCI artifact (`application/vnd.s1apo.release.v1+json`, one layer per file) through a Zot registry. `s1apo push` and `pull` speak the registry API directly, so a node needs no registry tool. A version is published once; pushing other content under it is refused.
+- **The agent** (`s1apo-agent`) pulls into staging, verifies the bundle, installs it under `releases/`, swaps the `current` symlink, supervises the process, and reports at `/status`. It refuses a bundle signed by another key and keeps what runs. When the registry is down, it runs the installed release from disk, re-verifying it first.
 
 ```
-make test             # Go tests + schema cases
+make test             # Go tests (incl. an in-memory registry) + schema cases
 make dev-keys         # unencrypted development key (never for a real release)
 make gateway-bundle   # build, bundle, sign and verify S1.a's gateway
+make d1-demo          # Zot + node-1: install 0.1.0, upgrade to 0.2.0, refuse a forged 0.3.0
+make status           # what node-1 runs;  make down  stops the stack
 ```
+
+The registry listens on `localhost:5050`, because on macOS port 5000 is the AirPlay receiver. The node image is `FROM scratch`: the agent and the release public key only, 17.7 MB.
 
 For a real release, run `make keys` (cosign asks for a password), then `make gateway-bundle KEY=keys/release`.
 
-D1 is next: the Zot registry and an agent acting as a node.
+**Known limits of D1:**
+
+- The registry runs over plain HTTP, allowed only to `localhost` names; TLS comes with D2.
+- Nodes read their desired release from a file until the hub sets it (D2).
+- There are no constraints yet (D3).
+- A failing release is restarted with back-off, not rolled back (D4).
+
+D2 is next: the hub, which holds the desired state and reconciles nodes against it.

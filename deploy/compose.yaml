@@ -1,0 +1,41 @@
+# D1: a registry and one node. `make up` builds the node image first.
+name: s1apo
+
+services:
+  registry:
+    image: ${ZOT_IMAGE:?set ZOT_IMAGE (see the Makefile)}
+    command: ["serve", "/etc/zot/config.json"]
+    volumes:
+      - ./zot/config.json:/etc/zot/config.json:ro
+      - registry:/var/lib/registry
+    ports:
+      - "127.0.0.1:5050:5000"  # 5000 on macOS is the AirPlay receiver
+    networks:
+      default:
+        aliases: [registry.localhost]
+
+  node-1:
+    image: s1apo/node:dev
+    depends_on: [registry]
+    # The node reaches the registry as registry.localhost: plain http is
+    # allowed only to localhost names, and TLS comes with the hub (D2).
+    command:
+      - -node=node-1
+      - -key=/etc/s1apo/release.pub
+      - -state=/var/lib/s1apo
+      - -desired-file=/etc/s1apo/desired/ref
+      - -listen=0.0.0.0:7070
+      - -interval=5s
+      - -plain-http
+      - --
+      - -dry-run
+      - -listen=:14550
+    volumes:
+      - node-1-state:/var/lib/s1apo
+      - ./nodes/node-1:/etc/s1apo/desired:ro
+    ports:
+      - "127.0.0.1:7071:7070"
+
+volumes:
+  registry:
+  node-1-state:
