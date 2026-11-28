@@ -15,12 +15,14 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/veerendra-saraswathi/S.1apo/internal/hub"
 	"github.com/veerendra-saraswathi/S.1apo/internal/oci"
 	"github.com/veerendra-saraswathi/S.1apo/internal/pki"
+	"github.com/veerendra-saraswathi/S.1apo/internal/s2"
 )
 
 func main() {
@@ -43,6 +45,13 @@ func run() error {
 	opa := flag.String("opa", "", "OPA server serving policies/s1apo, e.g. http://opa:8181 (required unless -no-policy)")
 	noPolicy := flag.Bool("no-policy", false, "let every change through, with no rollout policy (development only)")
 	sitePath := flag.String("site", "", "site description for the policy, JSON (see deploy/site.json)")
+	s2URL := flag.String("s2-url", "", "S2's ontology engine, e.g. http://localhost:8000; joins the hub to S2")
+	s2Token := flag.String("s2-token-url", "", "S2's token endpoint, e.g. http://localhost:8080/realms/s2/protocol/openid-connect/token")
+	s2Client := flag.String("s2-client-id", "s1apo-hub", "the hub's client in S2's Keycloak")
+	s2Secret := flag.String("s2-secret-file", "", "file holding that client's secret")
+	hubID := flag.String("hub-id", "hub", "this hub's name in S2 (its HubAuditAnchor)")
+	s2Every := flag.Duration("s2-interval", 10*time.Second, "how often to sync with S2")
+	requireS2 := flag.Bool("require-s2-approval", false, "take desired state only from requests approved in S2")
 	flag.Parse()
 	if *cert == "" || *certKey == "" || *ca == "" || *key == "" || *registry == "" {
 		flag.Usage()
@@ -81,7 +90,22 @@ func run() error {
 			return fmt.Errorf("-site: %w", err)
 		}
 	}
+	var join *hub.S2
+	if *s2URL != "" {
+		if *s2Token == "" || *s2Secret == "" {
+			return errors.New("-s2-url needs -s2-token-url and -s2-secret-file")
+		}
+		secret, err := os.ReadFile(*s2Secret)
+		if err != nil {
+			return err
+		}
+		join = &hub.S2{HubID: *hubID, Interval: *s2Every, Client: &s2.Client{BaseURL: *s2URL, TokenURL: *s2Token,
+			ClientID: *s2Client, Secret: strings.TrimSpace(string(secret))}}
+	} else if *requireS2 {
+		return errors.New("-require-s2-approval needs -s2-url")
+	}
 	h, err := hub.New(hub.Config{
+		S2: join, RequireS2Approval: *requireS2,
 		Policy: policy, Site: site,
 		StateDir: *state, Registry: *registry, RegistryForNodes: *forNodes, Key: pem, StaleAfter: *stale,
 		Client: &oci.Client{HTTP: &http.Client{Timeout: 5 * time.Minute, Transport: &http.Transport{TLSClientConfig: regTLS}}},
@@ -99,6 +123,10 @@ func run() error {
 		defer cancel()
 		srv.Shutdown(sctx)
 	}()
+	if join != nil {
+		go h.RunS2(ctx)
+		fmt.Fprintf(os.Stderr, "s1apo-hub: joined to S2 at %s as %s (approval required: %v)\n", *s2URL, *s2Client, *requireS2)
+	}
 	fmt.Fprintf(os.Stderr, "s1apo-hub: listening on %s, registry %s\n", *listen, *registry)
 	if err := srv.ListenAndServeTLS("", ""); !errors.Is(err, http.ErrServerClosed) {
 		return err

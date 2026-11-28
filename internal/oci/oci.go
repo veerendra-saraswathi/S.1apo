@@ -45,6 +45,9 @@ const (
 	MaxManifestBytes = 1 << 20
 )
 
+// ErrNotFound is a tag that is not in the registry.
+var ErrNotFound = errors.New("not in the registry")
+
 // Descriptor is an OCI content descriptor.
 type Descriptor struct {
 	MediaType   string            `json:"mediaType"`
@@ -318,7 +321,7 @@ func (c *Client) Pull(ctx context.Context, r Ref, dir string) (string, error) {
 		return "", err
 	}
 	if m == nil {
-		return "", fmt.Errorf("oci: %s does not exist", r)
+		return "", fmt.Errorf("oci: %s does not exist: %w", r, ErrNotFound)
 	}
 	seen := map[string]bool{}
 	for _, l := range m.Layers {

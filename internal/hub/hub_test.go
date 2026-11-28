@@ -25,6 +25,8 @@ import (
 	"github.com/veerendra-saraswathi/S.1apo/internal/oci"
 	"github.com/veerendra-saraswathi/S.1apo/internal/oci/ocitest"
 	"github.com/veerendra-saraswathi/S.1apo/internal/pki"
+	"github.com/veerendra-saraswathi/S.1apo/internal/s2"
+	"github.com/veerendra-saraswathi/S.1apo/internal/s2/s2test"
 )
 
 var ctx = context.Background()
@@ -44,6 +46,10 @@ type fleet struct {
 func newFleet(t *testing.T) *fleet { return newFleetWith(t, nil) }
 
 func newFleetWith(t *testing.T, policy hub.Policy) *fleet {
+	return newFleetCfg(t, func(c *hub.Config) { c.Policy = policy })
+}
+
+func newFleetCfg(t *testing.T, change func(*hub.Config)) *fleet {
 	f := &fleet{t: t, pki: t.TempDir(), reg: ocitest.New(), c: &oci.Client{PlainHTTP: true},
 		key: bundletest.NewSigner(t), clock: time.Now()}
 	t.Cleanup(f.reg.Close)
@@ -54,16 +60,18 @@ func newFleetWith(t *testing.T, policy hub.Policy) *fleet {
 	}
 	must(t, pki.Issue(f.pki, pki.KindOperator, "alice"))
 	f.state = t.TempDir()
-	h, err := hub.New(hub.Config{StateDir: f.state, Registry: f.reg.Host(), Client: f.c, Key: f.key.Pub,
+	cfg := hub.Config{StateDir: f.state, Registry: f.reg.Host(), Client: f.c, Key: f.key.Pub,
 		StaleAfter: time.Minute, Log: log.New(io.Discard, "", 0), Now: func() time.Time { return f.clock },
-		Policy: policy, Site: hub.Site{Environment: "development", Contracts: []string{"telemetry/v1"}}})
+		Site: hub.Site{Environment: "development", Contracts: []string{"telemetry/v1"}}}
+	change(&cfg)
+	h, err := hub.New(cfg)
 	must(t, err)
 	t.Cleanup(func() { h.Close() })
 	f.hub = h
-	cfg, err := pki.ServerTLS(f.file("hub.pem"), f.file("hub.key"), f.file("ca.pem"))
+	tlsCfg, err := pki.ServerTLS(f.file("hub.pem"), f.file("hub.key"), f.file("ca.pem"))
 	must(t, err)
 	f.srv = httptest.NewUnstartedServer(h.Handler())
-	f.srv.TLS = cfg
+	f.srv.TLS = tlsCfg
 	f.srv.StartTLS()
 	t.Cleanup(f.srv.Close)
 	return f
@@ -422,4 +430,172 @@ func view(f *fleet, id string) hub.NodeView {
 		}
 	}
 	return hub.NodeView{}
+}
+
+// The hub joined to S2: changes come only from requests approved there, the
+// hub reports what it sees, and its audit head lands in S2.
+func TestS2Join(t *testing.T) {
+	fake := s2test.New()
+	t.Cleanup(fake.Close)
+	f := newFleetCfg(t, func(c *hub.Config) {
+		c.S2 = &hub.S2{Client: &s2.Client{BaseURL: fake.URL, TokenURL: fake.URL + "/token", ClientID: "s1apo-hub", Secret: "x"},
+			HubID: "hub-test", Interval: time.Second}
+		c.RequireS2Approval = true
+	})
+	f.release("0.1.0", f.key, runtime.GOARCH)
+	f.release("0.3.0", bundletest.NewSigner(t), runtime.GOARCH)
+	n := f.node("node-1")
+	n.a.Reconcile(ctx)
+	must(t, f.hub.SyncS2(ctx))
+	if o := fake.Object("DeliveryNode", "node-1"); o == nil || o["state"] != "UNASSIGNED" {
+		t.Fatalf("node not enrolled: %v", o)
+	}
+
+	// The operator certificate no longer sets desired state.
+	if code, body := f.set("alice", "node-1", "0.1.0"); code != 403 || !strings.Contains(body, "approved in S2") {
+		t.Fatalf("direct set with S2 approval required: %d %s", code, body)
+	}
+
+	// Approved in S2: the hub takes it, delivers it, and reports it back.
+	fake.Approve("node-1", "daemon@0.1.0", "alice-sub", "bob-sub")
+	must(t, f.hub.SyncS2(ctx))
+	if v := view(f, "node-1"); v.Desired == nil || v.Desired.Version != "0.1.0" || !strings.Contains(v.Desired.SetBy, "approved by bob-sub") {
+		t.Fatalf("approved request not taken: %+v", v.Desired)
+	}
+	if fake.Object("DeliveryRelease", "daemon@0.1.0") == nil {
+		t.Fatal("release not registered")
+	}
+	n.a.Reconcile(ctx)
+	n.running(t, "0.1.0")
+	n.a.Reconcile(ctx)
+	must(t, f.hub.SyncS2(ctx))
+	if o := fake.Object("DeliveryNode", "node-1"); o["state"] != "IN_SYNC" || o["running"] != "daemon@0.1.0" {
+		t.Fatalf("state not reported: %v", o)
+	}
+
+	// Nothing new: no request taken twice, no report repeated.
+	reports, enrols := fake.Count("reportNodeState"), fake.Count("enrolNode")
+	must(t, f.hub.SyncS2(ctx))
+	if fake.Count("reportNodeState") != reports || fake.Count("enrolNode") != enrols {
+		t.Fatal("an unchanged node was reported again")
+	}
+	if c := view(f, "node-1"); c.Desired.Version != "0.1.0" {
+		t.Fatal("a request was taken twice")
+	}
+
+	// Approved in S2 but forged: the hub still refuses, and says so in S2.
+	fake.Approve("node-1", "daemon@0.3.0", "alice-sub", "bob-sub")
+	must(t, f.hub.SyncS2(ctx))
+	note, _ := fake.Object("DeliveryNode", "node-1")["stateNote"].(string)
+	if !strings.Contains(note, "refused by the hub") || !strings.Contains(note, "another key") {
+		t.Fatalf("refusal not reported: %q", note)
+	}
+	if v := view(f, "node-1"); v.Desired.Version != "0.1.0" {
+		t.Fatalf("a forged release was set: %+v", v.Desired)
+	}
+
+	// Two approvals before the hub looks: only the newer is delivered.
+	f.release("0.2.0", f.key, runtime.GOARCH)
+	f.release("0.2.1", f.key, runtime.GOARCH)
+	sets := 0
+	fake.Approve("node-1", "daemon@0.2.0", "alice-sub", "bob-sub")
+	fake.Approve("node-1", "daemon@0.2.1", "alice-sub", "bob-sub")
+	before, _ := audit.Read(filepath.Join(f.state, "audit.jsonl"))
+	must(t, f.hub.SyncS2(ctx))
+	after, _ := audit.Read(filepath.Join(f.state, "audit.jsonl"))
+	for _, e := range after[len(before):] {
+		if e.Action == "desired.set" {
+			sets++
+		}
+	}
+	if v := view(f, "node-1"); v.Desired.Version != "0.2.1" || sets != 1 {
+		t.Fatalf("superseded request delivered: desired %s, %d sets", v.Desired.Version, sets)
+	}
+
+	// The hub's audit head is in S2.
+	anchor := fake.Object("HubAuditAnchor", "hub-test")
+	entries, err := audit.Read(filepath.Join(f.state, "audit.jsonl"))
+	must(t, err)
+	if anchor == nil || int(anchor["seq"].(float64)) < len(entries)-1 || anchor["head"] == "" {
+		t.Fatalf("audit not anchored: %v (hub has %d entries)", anchor, len(entries))
+	}
+
+	// S2 unreachable: the sync fails, the node keeps running.
+	fake.SetDown(true)
+	if err := f.hub.SyncS2(ctx); err == nil {
+		t.Fatal("a sync against a down S2 succeeded")
+	}
+	n.a.Reconcile(ctx)
+	if s := n.a.Status(); !s.Process.Running || s.Current.Version != "0.2.1" {
+		t.Fatalf("node affected by S2 being down: %+v", s)
+	}
+}
+
+func s2Fleet(t *testing.T, fake *s2test.S2) *fleet {
+	return newFleetCfg(t, func(c *hub.Config) {
+		c.S2 = &hub.S2{Client: &s2.Client{BaseURL: fake.URL, TokenURL: fake.URL + "/token", ClientID: "s1apo-hub", Secret: "x"},
+			HubID: "hub-test", Interval: time.Second}
+		c.RequireS2Approval = true
+	})
+}
+
+// A hub with fresh state on an S2 that an earlier hub reported to: its reports
+// land, rather than S2 replaying the earlier hub's executions under the same
+// idempotency keys.
+func TestS2FreshHubIsNotReplayed(t *testing.T) {
+	fake := s2test.New()
+	t.Cleanup(fake.Close)
+	a := s2Fleet(t, fake)
+	a.node("node-1").a.Reconcile(ctx)
+	must(t, a.hub.SyncS2(ctx))
+	fake.SetProperty("DeliveryNode", "node-1", "state", "IN_SYNC") // what later reports said
+
+	b := s2Fleet(t, fake)
+	b.node("node-1").a.Reconcile(ctx)
+	must(t, b.hub.SyncS2(ctx))
+	if st := fake.Object("DeliveryNode", "node-1")["state"]; st != "UNASSIGNED" {
+		t.Fatalf("the new hub's report was replayed away: S2 says %v", st)
+	}
+}
+
+// An approval that exists before its node first checks in with this hub (S2
+// knows the node from an earlier hub) is kept, and delivered when the node
+// appears.
+func TestS2RequestWaitsForItsNode(t *testing.T) {
+	fake := s2test.New()
+	t.Cleanup(fake.Close)
+	f := s2Fleet(t, fake)
+	f.release("0.1.0", f.key, runtime.GOARCH)
+	fake.Put("DeliveryNode", "node-1", map[string]any{"nodeId": "node-1", "state": "IN_SYNC"})
+	fake.Approve("node-1", "daemon@0.1.0", "alice-sub", "bob-sub")
+	must(t, f.hub.SyncS2(ctx)) // the node has not checked in with this hub yet
+	n := f.node("node-1")
+	n.a.Reconcile(ctx)
+	must(t, f.hub.SyncS2(ctx))
+	if v := view(f, "node-1"); v.Desired == nil || v.Desired.Version != "0.1.0" {
+		t.Fatalf("an early approval was lost: %+v; S2 note %v", v.Desired, fake.Object("DeliveryNode", "node-1"))
+	}
+	n.a.Reconcile(ctx)
+	n.running(t, "0.1.0")
+}
+
+// An approved request for a release not yet in the registry waits for it,
+// rather than being used up.
+func TestS2RequestWaitsForItsRelease(t *testing.T) {
+	fake := s2test.New()
+	t.Cleanup(fake.Close)
+	f := s2Fleet(t, fake)
+	n := f.node("node-1")
+	n.a.Reconcile(ctx)
+	must(t, f.hub.SyncS2(ctx))
+	fake.Approve("node-1", "daemon@0.1.0", "alice-sub", "bob-sub")
+	must(t, f.hub.SyncS2(ctx))
+	if note, _ := fake.Object("DeliveryNode", "node-1")["stateNote"].(string); !strings.Contains(note, "is waiting") {
+		t.Fatalf("no waiting note: %q", note)
+	}
+	f.release("0.1.0", f.key, runtime.GOARCH) // the import arrives
+	must(t, f.hub.SyncS2(ctx))
+	if v := view(f, "node-1"); v.Desired == nil || v.Desired.Version != "0.1.0" {
+		t.Fatalf("the request was used up while its release was missing: %+v", v.Desired)
+	}
 }

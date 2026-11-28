@@ -85,7 +85,7 @@ style as telemetry contract v1.
 
 ## Status
 
-**D0 to D4 are done.** The delivery layer's first milestone set is complete; D5 joins it to S2.
+**D0 to D5 are done.** The delivery layer works on its own and joined to S2.
 
 - **D0, the bundle:** release manifest v1 is frozen in [`contracts/release/v1`](contracts/release/v1/README.md), with 62 cases. `s1apo bundle` reads os, arch and commit from each binary and writes an SPDX SBOM. `cosign` signs offline, and `s1apo verify` checks the bundle with the Go standard library alone.
 - **D1, registry and agent:** a bundle travels as one OCI artifact through Zot. `s1apo push` and `pull` speak the registry API directly. A version is published once. The agent pulls into staging and verifies before installing. It swaps the `current` symlink, supervises the process, and runs its installed release from disk when the registry is down.
@@ -101,6 +101,14 @@ style as telemetry contract v1.
   - **Probation:** after every switch the new release is on probation (`-probation`, 15 s in the demo). It must stay up and, at the end, answer its health check (`-health-url`; for the gateway, its own `/vehicles`).
   - **Rollback:** if it exits or stays unhealthy, the node goes back to the release before it, re-verified from disk. It refuses the bad digest for good, persisted, so a restarted node doesn't retry it, and the hub shows the node as `rolled_back`, with the reason. With nothing to go back to, the bad release is stopped. Each node keeps its current and previous releases and prunes the rest.
   - **Air gap:** `s1apo export` writes chosen releases to one tar, verified first. `s1apo import` unpacks it at another site, taking only regular files at bundle paths, checks every signature again, pushes, and checks that each release lands with the digest it had at the source.
+- **D5, joined to S2:** the [`s2/`](s2) folder holds what S.1apo gives S2. The `fleet-delivery` ontology pack adds three object types, `DeliveryNode`, `DeliveryRelease` and `HubAuditAnchor`, and their actions. A small policy says who may run each action.
+  - **Requests and approval:** a person files `requestRollout` in S2, and a different person approves it in the Approvals queue (S2's four-eyes rule). The hub, with `-require-s2-approval`, refuses its own `hub set` and takes desired state only from approved requests. It polls for them, so every connection goes out from the hub.
+  - **The hub still checks:** it verifies each approved release and applies the rollout policy. An approved forgery is still refused, and the reason appears on the node in S2.
+  - **What a request waits for:** for each node the hub takes only the newest approved request it hasn't taken. Older ones are superseded, so a hub that starts with no memory of S2 goes straight to what was last approved. A request also waits, rather than being used up, while its node hasn't checked in or its release isn't in the registry yet. A wait is a missing release, an unreachable registry or an unreachable policy engine, not a verdict.
+  - **Idempotency keys:** every key to S2 carries the hub state's random instance id. A retry is the same request, but a new hub can't have S2 replay an old hub's executions as its own.
+  - **What S2 sees:** the hub reports each node's state when it changes, registers the releases it delivers, and anchors its audit head (`anchorAudit`) in S2's own hash-chained audit.
+  - **Hub-only actions:** only the `delivery-hub` role may run them, and only the hub's service account holds it. The hub may not request or approve a rollout.
+  - **The Workshop:** its Explorer, Approvals and Audit pages show all of this. No new Workshop code was needed.
 - **Identity and audit:** every connection is TLS 1.3 with certificates from one CA, and the certificate says what the caller is (`server`, `node` or `operator`). A node can report only for itself; only an operator can change desired state; the registry serves TLS. Every change goes to a hash-chained audit log, which the hub re-verifies before it appends and whenever it is read.
 
 ```
@@ -134,8 +142,10 @@ The whole stack (registry, OPA, hub, two nodes) runs in about 105 MiB of memory,
 - **An import that finds a digest mismatch has already pushed the bundle.** It is signed and verified, but the import reports failure, and the operator should not use it.
 - **The transfer file itself is not signed.** Every bundle in it is, and nothing else in it is accepted.
 
-D5 is next, joining S2:
-- Node, Release and Deployment objects in the ontology
-- desired-state changes through S2's Approvals queue
-- the hub's audit head recorded in S2's audit
-- the Workshop showing what runs where
+**Known limits of D5:**
+
+- **S2 copies:** the delivery policy is copied into S2's policies by `make s2-install`, as S1.a does with its build gate, so it is untracked in S2.
+- **S2 dev users:** the demo drives S2 as its dev users (`tools/s2.py`). People would use the Workshop.
+- **Polling:** the hub polls S2 every `-s2-interval`. A push through S2's outbox would need the action executor to present a client certificate.
+- **No links:** `DeliveryRelease` is not yet linked to S1.a's `SoftwareBuild`. The build record is a property.
+- **Subject ids:** the hub's audit names S2 requesters and approvers by their subject ids (UUIDs), as S2's own audit does, not by username.

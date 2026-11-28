@@ -20,10 +20,17 @@
 #   make d4-demo         D4: bad releases roll back by themselves; releases cross an air gap
 #   make down            stop everything (registry, hub and node state are kept)
 #
-# Variables: S1A_DIR (default ../S1.a), VERSION (0.1.0), KEY (keys/dev-cosign),
+#   D5, joined to S2 (needs S2 running: cd ../S2 && make up):
+#   make s2-install      S2's side: the fleet-delivery pack and its action policy
+#   make test-s2-policy  the delivery policy's tests, against S2's common.rego
+#   make up-s2           the stack, with the hub taking desired state only from S2 Approvals
+#   make d5-demo         request in S2, approve as someone else, watch it delivered and reported
+#
+# Variables: S1A_DIR (default ../S1.a), S2_DIR (../S2), VERSION (0.1.0), KEY (keys/dev-cosign),
 # BUILD_RECORD (an S2 build record for this exact commit; empty by default).
 
 S1A_DIR      ?= ../S1.a
+S2_DIR       ?= ../S2
 S1A_REPO     ?= https://github.com/veerendra-saraswathi/S1.a
 VERSION      ?= 0.1.0
 KEY          ?= keys/dev-cosign
@@ -45,7 +52,8 @@ REGISTRY   = localhost:5050
 NODE_ARCH ?= $(shell docker version -f '{{.Server.Arch}}' 2>/dev/null || go env GOARCH)
 
 .PHONY: help test test-go test-schema build dev-keys keys gateway-bins gateway-bundle sign verify clean \
-        dev-pki node-image up push nodes set audit down d2-demo d3-demo d4-demo test-policy bad-bundle
+        dev-pki node-image up push nodes set audit down d2-demo d3-demo d4-demo test-policy bad-bundle \
+        test-s2-policy s2-install up-s2 d5-demo
 
 help:  ## list the targets
 	@grep -hE '^[a-z][a-z0-9-]*:.*##' $(MAKEFILE_LIST) | sed -e 's/:[^#]*## /|/' | awk -F'|' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -159,6 +167,37 @@ d3-demo:  ## an upgrade held while drones fly and released when they land; overr
 
 d4-demo:  ## bad releases roll back by themselves; releases cross an air gap to site B
 	tools/d4-demo.sh
+
+# --- D5: S2 ---------------------------------------------------------------
+
+# The delivery policy needs S2's common.rego; it is tested against the S2 checkout's copy.
+OPA_S2 = docker run --rm -v $(CURDIR)/s2/policies:/policies:ro \
+	-v $(abspath $(S2_DIR))/policies/s2/actions/common.rego:/common/common.rego:ro $(OPA_IMAGE)
+
+test-s2-policy:  ## the fleet-delivery action policy, against S2's common.rego (needs an S2 checkout)
+	@test -f $(S2_DIR)/policies/s2/actions/common.rego || { echo "no S2 checkout at $(S2_DIR); set S2_DIR"; exit 1; }
+	$(OPA_S2) test /common/common.rego /policies
+	$(OPA_S2) check --strict /common/common.rego /policies
+	@test -z "$$($(OPA_S2) fmt --list /policies)" || { echo "run: opa fmt -w s2/policies"; exit 1; }
+
+s2-install:  ## S2's side: copy the delivery policy into S2's OPA, apply the fleet-delivery pack
+	@test -d $(S2_DIR)/policies/s2/actions || { echo "no S2 checkout at $(S2_DIR); set S2_DIR"; exit 1; }
+	cp s2/policies/s2/actions/delivery.rego $(S2_DIR)/policies/s2/actions/
+	@echo "S2's OPA reloads on save; give it a second"
+	@sleep 2
+	uv run -q tools/s2.py install
+
+pki/s2-hub.secret:
+	@mkdir -p pki
+	@printf '%s\n' s1apo-hub-dev-secret > $@  # the dev secret in S2's keycloak-clients/s1apo-hub.json
+	@chmod 644 $@
+
+up-s2: build dev-pki node-image pki/s2-hub.secret  ## the stack, joined to S2: desired state only from S2 Approvals
+	$(COMPOSE) -f deploy/compose.s2.yaml up -d
+	@echo "hub joined to S2; request rollouts in S2 (Workshop, or uv run tools/s2.py request ...)"
+
+d5-demo:  ## request in S2, approve as someone else, watch it delivered, reported and anchored
+	tools/d5-demo.sh
 
 clean:  ## remove bin/ and dist/ (never keys/)
 	rm -rf bin dist

@@ -1,0 +1,34 @@
+# D5: join the hub to S2. Use with the main file:
+#
+#   docker compose -f deploy/compose.yaml -f deploy/compose.s2.yaml up -d
+#
+# (make up-s2 does this). S2 runs on this machine from its own repository
+# (cd ../S2 && make up), reached through the host. Desired state then comes
+# only from requestRollout approved in S2: the hub refuses `s1apo hub set`.
+services:
+  hub:
+    command:
+      - -state=/var/lib/s1apo
+      - -listen=:7443
+      - -cert=/etc/s1apo/tls/hub.pem
+      - -cert-key=/etc/s1apo/tls/hub.key
+      - -ca=/etc/s1apo/tls/ca.pem
+      - -key=/etc/s1apo/release.pub
+      - -registry=registry:5000
+      - -stale-after=30s
+      - -opa=http://opa:8181
+      - -site=/etc/s1apo/site.json
+      # S2's ontology engine and Keycloak, published on the host by S2's compose.
+      # Tokens name localhost as their issuer whichever host asks (S2 pins
+      # KC_HOSTNAME), so S2 accepts them.
+      - -s2-url=http://host.docker.internal:8000
+      - -s2-token-url=http://host.docker.internal:8080/realms/s2/protocol/openid-connect/token
+      - -s2-client-id=s1apo-hub
+      - -s2-secret-file=/etc/s1apo/s2-hub.secret
+      - -s2-interval=5s
+      - -hub-id=hub-1
+      - -require-s2-approval
+    volumes:
+      - ../pki/s2-hub.secret:/etc/s1apo/s2-hub.secret:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

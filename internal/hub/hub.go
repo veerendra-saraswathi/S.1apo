@@ -32,6 +32,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -128,8 +129,13 @@ type Config struct {
 	// development only: s1apo-hub requires one unless told otherwise).
 	Policy Policy
 	Site   Site
-	Log    *log.Logger
-	Now    func() time.Time
+	// S2, when set, joins the hub to S2 (s2sync.go). With RequireS2Approval
+	// an operator certificate can no longer set desired state directly:
+	// changes come only from requests approved in S2.
+	S2                *S2
+	RequireS2Approval bool
+	Log               *log.Logger
+	Now               func() time.Time
 }
 
 // Hub is the service.
@@ -401,6 +407,11 @@ type SetResponse struct {
 
 func (h *Hub) setDesired(w http.ResponseWriter, r *http.Request, id pki.Identity) {
 	node := r.PathValue("id")
+	if h.cfg.RequireS2Approval {
+		h.log(id.String(), "desired.refused", node, map[string]string{"error": "changes go through S2 Approvals"})
+		httpError(w, http.StatusForbidden, "this hub takes desired state only from requests approved in S2: file requestRollout there")
+		return
+	}
 	var req SetRequest
 	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<16))
 	dec.DisallowUnknownFields()
@@ -430,6 +441,13 @@ func (h *Hub) setDesired(w http.ResponseWriter, r *http.Request, id pki.Identity
 }
 
 type notFound struct{ error }
+
+// Retryable is a refusal that is not a verdict on the release: it is not in
+// the registry yet, or the registry or the policy engine could not be
+// reached. A request from S2 refused this way is tried again.
+type Retryable struct{ error }
+
+func (r Retryable) Unwrap() error { return r.error }
 
 // SetDesired verifies name@version and assigns it to node. The release is
 // pulled and verified now, so a node is never pointed at something that does
@@ -466,6 +484,12 @@ func (h *Hub) SetDesired(ctx context.Context, actor, node, name, version string,
 	dir := filepath.Join(stage, "b")
 	digest, err := h.cfg.Client.Pull(ctx, ref, dir)
 	if err != nil {
+		// Not there yet (an import still to come) or not reachable: a reason
+		// to wait, not a verdict on the release.
+		var netErr *url.Error
+		if errors.Is(err, oci.ErrNotFound) || errors.As(err, &netErr) {
+			return refuse(Retryable{err})
+		}
 		return refuse(err)
 	}
 	m, err := bundle.Verify(dir, h.cfg.Key)
@@ -498,7 +522,7 @@ func (h *Hub) SetDesired(ctx context.Context, actor, node, name, version string,
 	dec := Decision{}
 	if digestOf(rep) != digest {
 		if dec, err = h.decide(ctx, node, d, rep); err != nil {
-			return refuse(fmt.Errorf("cannot check the rollout policy, so nothing is set: %w", err))
+			return refuse(Retryable{fmt.Errorf("cannot check the rollout policy, so nothing is set: %w", err)})
 		}
 	}
 	if len(dec.Deny) > 0 {
