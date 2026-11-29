@@ -8,6 +8,11 @@ and on nodes that are only sometimes connected.
 It deploys both [S1.a](https://github.com/veerendra-saraswathi/S1.a) and S2, so
 it lives in its own repository.
 
+It is for civilian use only, under the rules in S1.a's
+[Civilian use](https://github.com/veerendra-saraswathi/S1.a#civilian-use) section. It
+delivers software to nodes; it never sends a command to a vehicle, and it will not
+upgrade a node while a drone linked to it is armed.
+
 ## What it does
 
 1. **Package once, verify everywhere.** A release is one sealed bundle: binaries,
