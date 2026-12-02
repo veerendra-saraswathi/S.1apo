@@ -183,8 +183,9 @@ test-s2-policy:  ## the fleet-delivery action policy, against S2's common.rego (
 s2-install:  ## S2's side: copy the delivery policy into S2's OPA, apply the fleet-delivery pack
 	@test -d $(S2_DIR)/policies/s2/actions || { echo "no S2 checkout at $(S2_DIR); set S2_DIR"; exit 1; }
 	cp s2/policies/s2/actions/delivery.rego $(S2_DIR)/policies/s2/actions/
-	@echo "S2's OPA reloads on save; give it a second"
-	@sleep 2
+	@# S2's OPA serves a bundle built at start (no --watch): rebuild it so the copy takes effect
+	$(MAKE) --no-print-directory -C $(S2_DIR) policy-reload
+	@for i in $$(seq 30); do curl -fsS -o /dev/null localhost:8181/health?bundles 2>/dev/null && break; sleep 1; done
 	uv run -q tools/s2.py install
 
 pki/s2-hub.secret:
